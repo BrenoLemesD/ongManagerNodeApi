@@ -4,7 +4,7 @@ import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
 import routes from "./routes/index.js";
 import { env } from "./config/env.js";
-import { errorMiddleware } from "./middlewares/error.middleware.js";
+import { errorMiddleware, AppError } from "./middlewares/error.middleware.js";
 import { globalLimiter } from "./middlewares/rateLimit.middleware.js";
 import { swaggerSpec } from "./config/swagger.js";
 
@@ -20,12 +20,14 @@ app.use(
         "http://localhost:5173",
         "http://localhost:3000",
         "http://127.0.0.1:5173",
-      ];
+      ]
+        .filter(Boolean)
+        .map((allowed) => allowed!.replace(/\/$/, ""));
       // Permite requisições sem origin (ex: Postman, cURL) ou origens permitidas
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(null, true); // Fallback para desenvolvimento
+        callback(new AppError("Origem não permitida pelo CORS.", 403));
       }
     },
     credentials: true,

@@ -32,7 +32,7 @@ export class EventService {
       },
     });
 
-    if (!membership) {
+    if (!membership || !membership.active) {
       throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
     }
 

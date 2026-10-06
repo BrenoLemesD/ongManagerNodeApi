@@ -22,6 +22,16 @@ export class AuthService {
       throw new AppError("E-mail já está em uso por outra conta", 400);
     }
 
+    // Impede reenvio do código antes de 60 segundos
+    const lastCode = await prisma.emailVerificationCode.findFirst({
+      where: { email: cleanEmail, type: "register_ong" },
+      orderBy: { createdAt: "desc" },
+    });
+
+    if (lastCode && Date.now() - lastCode.createdAt.getTime() < 60 * 1000) {
+      throw new AppError("Aguarde 60 segundos para solicitar um novo código.", 429);
+    }
+
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutos
 
@@ -338,6 +348,29 @@ export class AuthService {
     await prisma.passwordResetToken.delete({
       where: { id: resetToken.id },
     });
+
+    try {
+      const nowFormatted = new Date().toLocaleString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+      const supportUrl = `${env.FRONTEND_URL || "http://localhost:5173"}/forgot-password`;
+
+      const html = passwordChangedEmailTemplate({
+        userName: resetToken.user.name,
+        changedAt: nowFormatted,
+        supportUrl,
+      });
+
+      sendMailSafe({
+        to: resetToken.user.email,
+        subject: "[Segurança] Sua senha foi alterada no ONGManager",
+        html,
+      });
+    } catch (err) {
+      console.error("[AUTH][EMAIL] Erro ao enviar alerta de senha redefinida:", err);
+    }
 
     return { message: "Senha redefinida com sucesso! Você já pode fazer login." };
   }

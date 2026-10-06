@@ -69,7 +69,7 @@ router.post("/send-verification-code", authLimiter, authController.sendVerificat
  *       400:
  *         description: Código inválido, e-mail já cadastrado ou dados inválidos.
  */
-router.post("/register", authController.register);
+router.post("/register", authLimiter, authController.register);
 
 /**
  * @openapi
@@ -202,7 +202,7 @@ router.post("/forgot-password", authLimiter, authController.forgotPassword);
  *       400:
  *         description: Token inválido ou expirado.
  */
-router.post("/reset-password", authController.resetPassword);
+router.post("/reset-password", authLimiter, authController.resetPassword);
 
 /**
  * @openapi

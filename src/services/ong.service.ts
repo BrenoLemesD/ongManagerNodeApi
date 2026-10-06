@@ -547,6 +547,8 @@ export class OngService {
     let totalDespesas = 0;
 
     for (const t of financialTransactions) {
+      // Saldo considera apenas lançamentos confirmados
+      if (t.status !== "confirmado") continue;
       const amount = Number(t.amount);
       if (t.type === "receita") {
         totalReceitas += amount;

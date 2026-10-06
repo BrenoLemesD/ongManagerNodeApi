@@ -14,7 +14,7 @@ export class FinancialService {
       },
     });
 
-    if (!membership) {
+    if (!membership || !membership.active) {
       throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
     }
 
@@ -138,6 +138,8 @@ export class FinancialService {
     let despesaCount = 0;
 
     for (const t of transactions) {
+      // Saldo e totais consideram apenas lançamentos confirmados
+      if (t.status !== "confirmado") continue;
       const val = Number(t.amount);
       if (t.type === "receita") {
         totalReceitas += val;
@@ -162,8 +164,8 @@ export class FinancialService {
   async updateTransaction(userId: string, ongId: string, id: string, data: UpdateFinancialInput) {
     const membership = await this.getMembership(userId, ongId);
 
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem editar lançamentos financeiros.", 403);
+    if (membership.role !== "admin" && membership.role !== "finance_manager") {
+      throw new AppError("Apenas administradores ou gestores financeiros podem editar lançamentos financeiros.", 403);
     }
 
     const existing = await prisma.financial.findFirst({
@@ -200,8 +202,8 @@ export class FinancialService {
   async deleteTransaction(userId: string, ongId: string, id: string) {
     const membership = await this.getMembership(userId, ongId);
 
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem excluir lançamentos financeiros.", 403);
+    if (membership.role !== "admin" && membership.role !== "finance_manager") {
+      throw new AppError("Apenas administradores ou gestores financeiros podem excluir lançamentos financeiros.", 403);
     }
 
     const existing = await prisma.financial.findFirst({

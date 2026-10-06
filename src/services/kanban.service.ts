@@ -114,7 +114,7 @@ export class KanbanService {
       },
     });
 
-    if (!membership) {
+    if (!membership || !membership.active) {
       throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
     }
 
@@ -140,7 +140,7 @@ export class KanbanService {
         },
       });
 
-      if (!membership) {
+      if (!membership || !membership.active) {
         throw new AppError("O usuário atribuído não pertence a esta ONG.", 400);
       }
 
@@ -151,7 +151,7 @@ export class KanbanService {
       where: { id: assignedToId },
     });
 
-    if (userOng && userOng.ongId === ongId) {
+    if (userOng && userOng.ongId === ongId && userOng.active) {
       return userOng.userId;
     }
 
@@ -201,10 +201,11 @@ export class KanbanService {
   }
 
   async getTasks(userId: string, ongId: string) {
-    await this.getMembership(userId, ongId);
+    const membership = await this.getMembership(userId, ongId);
 
+    // Administradores veem todas as tarefas; demais perfis apenas as atribuídas a eles
     const tasks = await prisma.kanbanTask.findMany({
-      where: { ongId },
+      where: membership.role === "admin" ? { ongId } : { ongId, assignedToId: userId },
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
@@ -220,10 +221,12 @@ export class KanbanService {
   }
 
   async getTaskById(userId: string, ongId: string, taskId: string) {
-    await this.getMembership(userId, ongId);
+    const membership = await this.getMembership(userId, ongId);
 
     const task = await prisma.kanbanTask.findFirst({
-      where: { id: taskId, ongId },
+      where: membership.role === "admin"
+        ? { id: taskId, ongId }
+        : { id: taskId, ongId, assignedToId: userId },
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
@@ -315,6 +318,9 @@ export class KanbanService {
     const isAdmin = membership.role === "admin";
 
     if (!isAdmin) {
+      if (existingTask.assignedToId !== userId) {
+        throw new AppError("Você só pode movimentar tarefas atribuídas a você.", 403);
+      }
       if (data.status === "concluido") {
         throw new AppError("Apenas administradores podem marcar tarefas como concluídas.", 403);
       }
