@@ -44,6 +44,11 @@ async function getTransporter(): Promise<Transporter> {
     });
   })();
 
+  // Se falhar (ex.: sem internet para criar conta Ethereal), não mantém a promise rejeitada em cache
+  transporterPromise.catch(() => {
+    transporterPromise = null;
+  });
+
   return transporterPromise;
 }
 

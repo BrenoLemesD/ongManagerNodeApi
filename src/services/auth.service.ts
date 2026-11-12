@@ -3,12 +3,29 @@ import crypto from "crypto";
 import jwt, { SignOptions } from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import { env } from "../config/env.js";
-import { sendMail, sendMailSafe } from "../config/mail.js";
+import { sendMail, sendMailSafe, SendMailOptions } from "../config/mail.js";
 import { resetPasswordEmailTemplate } from "../templates/emails/resetPassword.template.js";
 import { verificationCodeEmailTemplate } from "../templates/emails/verificationCode.template.js";
 import { passwordChangedEmailTemplate } from "../templates/emails/passwordChanged.template.js";
 import { RegisterInput, LoginInput, UpdateProfileInput, ForgotPasswordInput, ResetPasswordInput, AuthResponse, SendVerificationCodeInput } from "../interfaces/auth.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
+
+/**
+ * Envia e-mail de autenticação (código/recuperação).
+ * Com MAIL_DEV_FALLBACK=true (nunca em produção), registra o conteúdo sensível no console
+ * e não bloqueia o fluxo se o envio falhar, permitindo demonstrar o sistema offline.
+ */
+async function sendAuthMail(options: SendMailOptions, devLogMessage: string) {
+  const devFallback = env.MAIL_DEV_FALLBACK === "true" && process.env.NODE_ENV !== "production";
+
+  if (!devFallback) {
+    await sendMail(options);
+    return;
+  }
+
+  console.log(`[AUTH][DEV] ${devLogMessage}`);
+  await sendMailSafe(options);
+}
 
 export class AuthService {
   async sendVerificationCode(data: SendVerificationCodeInput) {
@@ -56,11 +73,10 @@ export class AuthService {
       ongName: data.ongName,
     });
 
-    await sendMail({
-      to: cleanEmail,
-      subject: "Código de Verificação - ONGManager",
-      html,
-    });
+    await sendAuthMail(
+      { to: cleanEmail, subject: "Código de Verificação - ONGManager", html },
+      `Código de verificação para ${cleanEmail}: ${code}`,
+    );
 
     return {
       message: "Código de verificação enviado com sucesso",
@@ -314,11 +330,10 @@ export class AuthService {
       resetUrl,
     });
 
-    await sendMail({
-      to: user.email,
-      subject: "Recuperação de Senha - ONGManager",
-      html: htmlContent,
-    });
+    await sendAuthMail(
+      { to: user.email, subject: "Recuperação de Senha - ONGManager", html: htmlContent },
+      `Link de recuperação para ${user.email}: ${resetUrl}`,
+    );
 
     return { message: "Se o e-mail estiver cadastrado, um link de recuperação foi enviado." };
   }

@@ -16,6 +16,8 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+  // "true" = modo demonstração/offline: códigos e links de e-mail vão para o console e falha de envio não bloqueia
+  MAIL_DEV_FALLBACK: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);
