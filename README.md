@@ -104,6 +104,15 @@ PORT=3000
 DATABASE_URL="postgresql://usuario:senha@localhost:5432/ongmanager?schema=public"
 JWT_SECRET="sua_chave_secreta_jwt_aqui"
 FRONTEND_URL="http://localhost:5173"
+# Opcional (apenas desenvolvimento/demonstração offline): mostra no console o código de
+# verificação e o link de recuperação de senha, sem bloquear o fluxo se o e-mail falhar
+# MAIL_DEV_FALLBACK=true
+```
+
+### Dados de demonstração (opcional)
+Cria o usuário `admin@gmail.com` e a ONG "Instituto Esperança Viva" com dados de outubro e novembro de 2026 (membros, financeiro, tarefas e eventos). Pode ser executado novamente: recria apenas os dados da demonstração.
+```bash
+npx tsx src/scripts/seedDemo.ts
 ```
 
 ### 3. Executar as Migrações do Prisma
