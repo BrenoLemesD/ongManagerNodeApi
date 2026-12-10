@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface VolunteerWelcomeTemplateProps {
@@ -8,7 +9,7 @@ export interface VolunteerWelcomeTemplateProps {
   loginUrl: string;
 }
 
-export function volunteerWelcomeEmailTemplate({
+function renderVolunteerWelcomeEmailTemplate({
   userName,
   ongName,
   userEmail,
@@ -56,4 +57,9 @@ export function volunteerWelcomeEmailTemplate({
     previewText: `Você agora faz parte da equipe da organização ${ongName}! Acesse seu painel.`,
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function volunteerWelcomeEmailTemplate(props: VolunteerWelcomeTemplateProps): string {
+  return renderVolunteerWelcomeEmailTemplate(escapeProps(props));
 }

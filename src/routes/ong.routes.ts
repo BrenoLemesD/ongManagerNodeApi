@@ -118,7 +118,11 @@ router.delete("/:id", ongController.deleteOng);
  * @openapi
  * /ong/{id}/invites:
  *   post:
- *     summary: Gerar link de convite para a ONG (Admin)
+ *     summary: Link de convite da organização (gestor)
+ *     description: |
+ *       O link vale 7 dias. Sem `renew`, devolve o link que ainda vale.
+ *       Com `renew: true`, invalida os anteriores e gera um novo.
+ *       Membro inativado não consegue voltar pelo link (403); só o gestor reativa.
  *     tags: [ONGs / Convites]
  *     security:
  *       - cookieAuth: []
@@ -129,9 +133,19 @@ router.delete("/:id", ongController.deleteOng);
  *         required: true
  *         schema:
  *           type: string
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               renew:
+ *                 type: boolean
+ *                 example: false
  *     responses:
  *       201:
- *         description: Link de convite gerado com sucesso.
+ *         description: Link de convite (inviteUrl, token, createdAt, expiresAt).
  */
 router.post("/:id/invites", ongController.generateInviteLink);
 

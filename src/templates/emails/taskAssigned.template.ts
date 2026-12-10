@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface TaskAssignedTemplateProps {
@@ -11,7 +12,7 @@ export interface TaskAssignedTemplateProps {
   boardUrl: string;
 }
 
-export function taskAssignedEmailTemplate({
+function renderTaskAssignedEmailTemplate({
   userName,
   ongName,
   taskTitle,
@@ -91,4 +92,9 @@ export function taskAssignedEmailTemplate({
     previewText: `Você recebeu uma nova tarefa na organização ${ongName}: "${taskTitle}"`,
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function taskAssignedEmailTemplate(props: TaskAssignedTemplateProps): string {
+  return renderTaskAssignedEmailTemplate(escapeProps(props));
 }

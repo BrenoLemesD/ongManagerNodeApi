@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface PasswordChangedTemplateProps {
@@ -6,7 +7,7 @@ export interface PasswordChangedTemplateProps {
   supportUrl?: string;
 }
 
-export function passwordChangedEmailTemplate({
+function renderPasswordChangedEmailTemplate({
   userName,
   changedAt,
   supportUrl,
@@ -55,4 +56,9 @@ export function passwordChangedEmailTemplate({
     previewText: "A senha da sua conta no SocialElo foi alterada.",
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function passwordChangedEmailTemplate(props: PasswordChangedTemplateProps): string {
+  return renderPasswordChangedEmailTemplate(escapeProps(props));
 }

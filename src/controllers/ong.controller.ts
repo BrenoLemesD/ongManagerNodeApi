@@ -128,7 +128,8 @@ export class OngController {
   async generateInviteLink(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ongId = req.params.id;
-      const invite = await ongService.generateInviteLink(ongId, req.user!.id);
+      const renew = req.body?.renew === true;
+      const invite = await ongService.generateInviteLink(ongId, req.user!.id, renew);
       res.status(201).json(invite);
     } catch (error) {
       next(error);

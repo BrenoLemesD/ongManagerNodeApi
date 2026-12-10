@@ -3,7 +3,7 @@ import crypto from "crypto";
 import jwt, { SignOptions } from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import { env } from "../config/env.js";
-import { sendMail, sendMailSafe, SendMailOptions } from "../config/mail.js";
+import { sendMailSafe, SendMailOptions } from "../config/mail.js";
 import { resetPasswordEmailTemplate } from "../templates/emails/resetPassword.template.js";
 import { verificationCodeEmailTemplate } from "../templates/emails/verificationCode.template.js";
 import { passwordChangedEmailTemplate } from "../templates/emails/passwordChanged.template.js";
@@ -12,20 +12,19 @@ import { AppError } from "../middlewares/error.middleware.js";
 import { createDefaultCategories } from "./financialCategory.service.js";
 
 /**
- * Envia e-mail de autenticação (código/recuperação).
- * Com MAIL_DEV_FALLBACK=true (nunca em produção), registra o conteúdo sensível no console
- * e não bloqueia o fluxo se o envio falhar, permitindo demonstrar o sistema offline.
+ * Envia e-mail de autenticação (código/recuperação) em segundo plano.
+ *
+ * A resposta não espera o SMTP: o envio levava de 4 a 15 s e, no "esqueci a senha",
+ * a diferença de tempo revelava se o e-mail tinha conta. Falhas ficam no log.
+ * Com MAIL_DEV_FALLBACK=true (nunca em produção), o conteúdo sensível vai para o console
+ * para demonstrar o sistema offline.
  */
-async function sendAuthMail(options: SendMailOptions, devLogMessage: string) {
+function sendAuthMail(options: SendMailOptions, devLogMessage: string): void {
   const devFallback = env.MAIL_DEV_FALLBACK === "true" && process.env.NODE_ENV !== "production";
-
-  if (!devFallback) {
-    await sendMail(options);
-    return;
+  if (devFallback) {
+    console.log(`[AUTH][DEV] ${devLogMessage}`);
   }
-
-  console.log(`[AUTH][DEV] ${devLogMessage}`);
-  await sendMailSafe(options);
+  void sendMailSafe(options);
 }
 
 export class AuthService {
@@ -74,7 +73,7 @@ export class AuthService {
       ongName: data.ongName,
     });
 
-    await sendAuthMail(
+    sendAuthMail(
       { to: cleanEmail, subject: "Código de Verificação - SocialElo", html },
       `Código de verificação para ${cleanEmail}: ${code}`,
     );
@@ -333,7 +332,7 @@ export class AuthService {
       resetUrl,
     });
 
-    await sendAuthMail(
+    sendAuthMail(
       { to: user.email, subject: "Recuperação de Senha - SocialElo", html: htmlContent },
       `Link de recuperação para ${user.email}: ${resetUrl}`,
     );

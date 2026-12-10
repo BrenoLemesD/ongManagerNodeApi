@@ -18,6 +18,9 @@ import {
 } from "./access.service.js";
 import { createDefaultCategories } from "./financialCategory.service.js";
 
+/** Validade do link de convite. */
+const INVITE_TTL_DAYS = 7;
+
 export class OngService {
   async createOng(userId: string, data: CreateOngInput) {
     return prisma.$transaction(async (tx) => {
@@ -340,25 +343,48 @@ export class OngService {
     return { message: "Membro inativado com sucesso" };
   }
 
-  async generateInviteLink(ongId: string, userId: string) {
+  /**
+   * Link de convite da organização. Vale INVITE_TTL_DAYS dias.
+   * Sem `renew`, devolve o link que ainda vale (não invalida o que já foi compartilhado);
+   * com `renew`, expira todos os anteriores e cria um novo.
+   */
+  async generateInviteLink(ongId: string, userId: string, renew = false) {
     requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode gerar links de convite.");
 
-    const token = crypto.randomBytes(16).toString("hex");
+    const now = new Date();
 
-    const invite = await prisma.ongInviteToken.create({
-      data: {
-        ongId,
-        token,
-      },
-    });
+    let invite = renew
+      ? null
+      : await prisma.ongInviteToken.findFirst({
+          where: { ongId, expiresAt: { gt: now } },
+          orderBy: { createdAt: "desc" },
+        });
+
+    if (!invite) {
+      invite = await prisma.$transaction(async (tx) => {
+        // Links antigos param de funcionar
+        await tx.ongInviteToken.updateMany({
+          where: { ongId, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+          data: { expiresAt: now },
+        });
+        return tx.ongInviteToken.create({
+          data: {
+            ongId,
+            token: crypto.randomBytes(24).toString("hex"),
+            expiresAt: new Date(now.getTime() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000),
+          },
+        });
+      });
+    }
 
     const frontendUrl = env.FRONTEND_URL || "http://localhost:5173";
-    const inviteUrl = `${frontendUrl}/join?token=${token}`;
+    const inviteUrl = `${frontendUrl}/join?token=${invite.token}`;
 
     return {
       inviteUrl,
       token: invite.token,
       createdAt: invite.createdAt,
+      expiresAt: invite.expiresAt,
     };
   }
 
@@ -372,8 +398,9 @@ export class OngService {
       },
     });
 
-    if (!invite || !invite.ong || !invite.ong.active) {
-      throw new AppError("Link de convite inválido ou expirado.", 404);
+    // Convite sem validade (criado antes da expiração existir) também não vale mais
+    if (!invite || !invite.ong || !invite.ong.active || !invite.expiresAt || invite.expiresAt <= new Date()) {
+      throw new AppError("Link de convite inválido ou expirado. Peça um novo link ao gestor.", 404);
     }
 
     return {
@@ -395,12 +422,12 @@ export class OngService {
     });
 
     if (existingMembership) {
+      // Quem foi inativado pelo gestor não volta sozinho pelo link: só o gestor reativa
       if (!existingMembership.active) {
-        await prisma.userOng.update({
-          where: { id: existingMembership.id },
-          data: { active: true, role: "member" },
-        });
-        return { message: "Convite aceito! Seu acesso à organização foi reativado com sucesso.", ongId: inviteDetails.ong.id };
+        throw new AppError(
+          "Seu acesso a esta organização foi encerrado pelo gestor. Peça para ele reativar seu cadastro.",
+          403,
+        );
       }
       return { message: "Você já é membro ativo desta organização.", ongId: inviteDetails.ong.id };
     }

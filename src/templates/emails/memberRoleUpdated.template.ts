@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface MemberRoleUpdatedTemplateProps {
@@ -7,7 +8,7 @@ export interface MemberRoleUpdatedTemplateProps {
   dashboardUrl: string;
 }
 
-export function memberRoleUpdatedEmailTemplate({
+function renderMemberRoleUpdatedEmailTemplate({
   userName,
   ongName,
   newRoleLabel,
@@ -49,4 +50,9 @@ export function memberRoleUpdatedEmailTemplate({
     previewText: `Seu cargo na organização ${ongName} foi alterado para ${newRoleLabel}.`,
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function memberRoleUpdatedEmailTemplate(props: MemberRoleUpdatedTemplateProps): string {
+  return renderMemberRoleUpdatedEmailTemplate(escapeProps(props));
 }

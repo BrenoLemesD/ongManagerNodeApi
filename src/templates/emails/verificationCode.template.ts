@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface VerificationCodeTemplateProps {
@@ -5,7 +6,7 @@ export interface VerificationCodeTemplateProps {
   ongName?: string;
 }
 
-export function verificationCodeEmailTemplate({
+function renderVerificationCodeEmailTemplate({
   code,
   ongName,
 }: VerificationCodeTemplateProps): string {
@@ -46,4 +47,9 @@ export function verificationCodeEmailTemplate({
     previewText: `Seu código de confirmação no SocialElo é ${code}`,
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function verificationCodeEmailTemplate(props: VerificationCodeTemplateProps): string {
+  return renderVerificationCodeEmailTemplate(escapeProps(props));
 }

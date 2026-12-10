@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface ResetPasswordTemplateProps {
@@ -5,7 +6,7 @@ export interface ResetPasswordTemplateProps {
   resetUrl: string;
 }
 
-export function resetPasswordEmailTemplate({
+function renderResetPasswordEmailTemplate({
   name,
   resetUrl,
 }: ResetPasswordTemplateProps): string {
@@ -40,4 +41,9 @@ export function resetPasswordEmailTemplate({
     previewText: "Instruções para redefinir sua senha no SocialElo",
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function resetPasswordEmailTemplate(props: ResetPasswordTemplateProps): string {
+  return renderResetPasswordEmailTemplate(escapeProps(props));
 }

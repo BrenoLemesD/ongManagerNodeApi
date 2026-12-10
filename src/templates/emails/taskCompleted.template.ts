@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface TaskCompletedTemplateProps {
@@ -12,7 +13,7 @@ export interface TaskCompletedTemplateProps {
   boardUrl: string;
 }
 
-export function taskCompletedEmailTemplate({
+function renderTaskCompletedEmailTemplate({
   adminName,
   ongName,
   taskTitle,
@@ -97,4 +98,9 @@ export function taskCompletedEmailTemplate({
     previewText: `${completedByName} finalizou a tarefa "${taskTitle}" na organização ${ongName}.`,
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function taskCompletedEmailTemplate(props: TaskCompletedTemplateProps): string {
+  return renderTaskCompletedEmailTemplate(escapeProps(props));
 }

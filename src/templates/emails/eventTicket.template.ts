@@ -1,3 +1,4 @@
+import { escapeProps } from "./escape.js";
 import { emailBaseLayout } from "./baseLayout.js";
 
 export interface EventTicketTemplateProps {
@@ -10,7 +11,7 @@ export interface EventTicketTemplateProps {
   eventUrl?: string;
 }
 
-export function eventTicketEmailTemplate({
+function renderEventTicketEmailTemplate({
   guestName,
   ongName,
   eventTitle,
@@ -83,4 +84,9 @@ export function eventTicketEmailTemplate({
     previewText: `Seu ingresso para "${eventTitle}" está confirmado! Código: ${ticketCode}`,
     content,
   });
+}
+
+/** Todos os textos passam por escape de HTML antes de entrar no e-mail. */
+export function eventTicketEmailTemplate(props: EventTicketTemplateProps): string {
+  return renderEventTicketEmailTemplate(escapeProps(props));
 }
