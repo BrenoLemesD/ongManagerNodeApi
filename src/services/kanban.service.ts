@@ -5,13 +5,14 @@ import { taskCompletedEmailTemplate } from "../templates/emails/taskCompleted.te
 import { taskAssignedEmailTemplate } from "../templates/emails/taskAssigned.template.js";
 import { CreateTaskInput, UpdateTaskInput, UpdateTaskStatusInput } from "../interfaces/kanban.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
+import { getOngAccess, requireTasksManage } from "./access.service.js";
 
 export class KanbanService {
   private async notifyAdminsTaskCompleted(ongId: string, task: any, actorUserId: string) {
     try {
       const [admins, actor, ong] = await Promise.all([
         prisma.userOng.findMany({
-          where: { ongId, role: "admin", active: true },
+          where: { ongId, role: "gestor", active: true },
           include: { user: { select: { id: true, name: true, email: true } } },
         }),
         prisma.user.findUnique({
@@ -104,23 +105,6 @@ export class KanbanService {
     }
   }
 
-  private async getMembership(userId: string, ongId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
-    }
-
-    return membership;
-  }
-
   private async resolveAssignedUserId(assignedToId: string | null | undefined, ongId: string): Promise<string | null> {
     if (!assignedToId || assignedToId.trim() === "") {
       return null;
@@ -159,11 +143,8 @@ export class KanbanService {
   }
 
   async createTask(userId: string, ongId: string, data: CreateTaskInput) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem criar tarefas.", 403);
-    }
+    const access = await getOngAccess(userId, ongId);
+    requireTasksManage(access, "Seu cargo não pode criar tarefas.");
 
     const resolvedAssignedUserId = await this.resolveAssignedUserId(data.assignedToId, ongId);
 
@@ -201,11 +182,11 @@ export class KanbanService {
   }
 
   async getTasks(userId: string, ongId: string) {
-    const membership = await this.getMembership(userId, ongId);
+    const access = await getOngAccess(userId, ongId);
 
-    // Administradores veem todas as tarefas; demais perfis apenas as atribuídas a eles
+    // O cargo define se a pessoa vê todas as tarefas ou só as atribuídas a ela
     const tasks = await prisma.kanbanTask.findMany({
-      where: membership.role === "admin" ? { ongId } : { ongId, assignedToId: userId },
+      where: access.permissions.tasksScope === "all" ? { ongId } : { ongId, assignedToId: userId },
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
@@ -221,10 +202,10 @@ export class KanbanService {
   }
 
   async getTaskById(userId: string, ongId: string, taskId: string) {
-    const membership = await this.getMembership(userId, ongId);
+    const access = await getOngAccess(userId, ongId);
 
     const task = await prisma.kanbanTask.findFirst({
-      where: membership.role === "admin"
+      where: access.permissions.tasksScope === "all"
         ? { id: taskId, ongId }
         : { id: taskId, ongId, assignedToId: userId },
       include: {
@@ -247,11 +228,8 @@ export class KanbanService {
   }
 
   async updateTask(userId: string, ongId: string, taskId: string, data: UpdateTaskInput) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem editar tarefas.", 403);
-    }
+    const access = await getOngAccess(userId, ongId);
+    requireTasksManage(access, "Seu cargo não pode editar tarefas.");
 
     const existingTask = await prisma.kanbanTask.findFirst({
       where: { id: taskId, ongId },
@@ -296,7 +274,7 @@ export class KanbanService {
       this.notifyUserTaskAssigned(ongId, updatedTask, userId);
     }
 
-    // Se mudou o status para concluído, avisa todos os admins da organização
+    // Se mudou o status para concluído, avisa os gestores da organização
     if (updatedTask.status === "concluido" && existingTask.status !== "concluido") {
       this.notifyAdminsTaskCompleted(ongId, updatedTask, userId);
     }
@@ -305,7 +283,7 @@ export class KanbanService {
   }
 
   async updateTaskStatus(userId: string, ongId: string, taskId: string, data: UpdateTaskStatusInput) {
-    const membership = await this.getMembership(userId, ongId);
+    const access = await getOngAccess(userId, ongId);
 
     const existingTask = await prisma.kanbanTask.findFirst({
       where: { id: taskId, ongId },
@@ -315,17 +293,15 @@ export class KanbanService {
       throw new AppError("Tarefa não encontrada.", 404);
     }
 
-    const isAdmin = membership.role === "admin";
-
-    if (!isAdmin) {
+    if (!access.permissions.tasksManage) {
       if (existingTask.assignedToId !== userId) {
         throw new AppError("Você só pode movimentar tarefas atribuídas a você.", 403);
       }
       if (data.status === "concluido") {
-        throw new AppError("Apenas administradores podem marcar tarefas como concluídas.", 403);
+        throw new AppError("Apenas quem gerencia tarefas pode marcá-las como concluídas.", 403);
       }
       if (data.status === "a_fazer") {
-        throw new AppError("Voluntários não podem mover tarefas para A Fazer.", 403);
+        throw new AppError("Seu cargo não pode mover tarefas para A fazer.", 403);
       }
     }
 
@@ -350,7 +326,7 @@ export class KanbanService {
       },
     });
 
-    // Se mudou o status para concluído, avisa todos os admins da organização
+    // Se mudou o status para concluído, avisa os gestores da organização
     if (data.status === "concluido" && existingTask.status !== "concluido") {
       this.notifyAdminsTaskCompleted(ongId, updatedTask, userId);
     }
@@ -359,11 +335,8 @@ export class KanbanService {
   }
 
   async deleteTask(userId: string, ongId: string, taskId: string) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem excluir tarefas.", 403);
-    }
+    const access = await getOngAccess(userId, ongId);
+    requireTasksManage(access, "Seu cargo não pode excluir tarefas.");
 
     const existingTask = await prisma.kanbanTask.findFirst({
       where: { id: taskId, ongId },

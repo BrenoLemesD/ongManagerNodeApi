@@ -7,41 +7,38 @@ import { volunteerWelcomeEmailTemplate } from "../templates/emails/volunteerWelc
 import { memberRoleUpdatedEmailTemplate } from "../templates/emails/memberRoleUpdated.template.js";
 import { CreateOngInput, UpdateOngInput, CreateVolunteerInput, AddMemberInput, UpdateMemberRoleInput } from "../interfaces/ong.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
+import {
+  getOngAccess,
+  requireManager,
+  isSuperAdmin,
+  getAllRolePermissions,
+  ROLE_LABELS,
+  type ConfigurableRole,
+  type RolePermissions,
+} from "./access.service.js";
+import { createDefaultCategories } from "./financialCategory.service.js";
 
 export class OngService {
   async createOng(userId: string, data: CreateOngInput) {
-    const ong = await prisma.ong.create({
-      data: {
-        name: data.name,
-        cnpj: data.cnpj || null,
-        description: data.description,
-      },
-    });
+    return prisma.$transaction(async (tx) => {
+      const ong = await tx.ong.create({
+        data: {
+          name: data.name,
+          cnpj: data.cnpj || null,
+          description: data.description,
+        },
+      });
 
-    await prisma.userOng.create({
-      data: {
-        userId,
-        ongId: ong.id,
-        role: "admin",
-      },
-    });
+      // Quem cria a organização é o gestor dela
+      await tx.userOng.create({ data: { userId, ongId: ong.id, role: "gestor" } });
+      await createDefaultCategories(tx, ong.id);
 
-    return ong;
+      return ong;
+    });
   }
 
   async updateOng(ongId: string, userId: string, data: UpdateOngInput) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem editar os dados da organização.", 403);
-    }
+    requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode editar os dados da organização.");
 
     const updatedOng = await prisma.ong.update({
       where: { id: ongId },
@@ -56,18 +53,7 @@ export class OngService {
   }
 
   async deleteOng(ongId: string, userId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem excluir a organização.", 403);
-    }
+    requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode excluir a organização.");
 
     // Soft delete: marca active como false
     await prisma.ong.update({
@@ -79,6 +65,16 @@ export class OngService {
   }
 
   async getUserOngs(userId: string) {
+    // O administrador do sistema enxerga todas as organizações ativas
+    if (await isSuperAdmin(userId)) {
+      const [ongs, memberships] = await Promise.all([
+        prisma.ong.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+        prisma.userOng.findMany({ where: { userId, active: true } }),
+      ]);
+      const roleByOng = new Map(memberships.map((m) => [m.ongId, m.role]));
+      return ongs.map((ong) => ({ ...ong, role: roleByOng.get(ong.id) ?? "superadmin" }));
+    }
+
     const userOngs = await prisma.userOng.findMany({
       where: {
         userId,
@@ -97,18 +93,7 @@ export class OngService {
   }
 
   async getOngById(userId: string, ongId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
-    }
+    const access = await getOngAccess(userId, ongId);
 
     const ong = await prisma.ong.findFirst({
       where: { id: ongId, active: true },
@@ -134,23 +119,15 @@ export class OngService {
 
     return {
       ...ong,
-      userRole: membership.role,
+      userRole: access.role,
+      isSuperAdmin: access.isSuperAdmin,
+      isManager: access.isManager,
+      permissions: access.permissions,
     };
   }
 
   async getOngMembers(userId: string, ongId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
-    }
+    await getOngAccess(userId, ongId);
 
     const members = await prisma.userOng.findMany({
       where: { ongId, active: true },
@@ -169,18 +146,7 @@ export class OngService {
   }
 
   async createVolunteer(userId: string, ongId: string, data: CreateVolunteerInput) {
-    const adminMembership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!adminMembership || adminMembership.role !== "admin") {
-      throw new AppError("Apenas administradores podem cadastrar voluntários.", 403);
-    }
+    requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode cadastrar voluntários.");
 
     let user = await prisma.user.findUnique({
       where: { email: data.email },
@@ -271,18 +237,7 @@ export class OngService {
   }
 
   async addMember(adminUserId: string, ongId: string, data: AddMemberInput) {
-    const adminMembership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId: adminUserId,
-          ongId,
-        },
-      },
-    });
-
-    if (!adminMembership || adminMembership.role !== "admin" || !adminMembership.active) {
-      throw new AppError("Apenas administradores podem adicionar membros.", 403);
-    }
+    requireManager(await getOngAccess(adminUserId, ongId), "Apenas o gestor pode adicionar membros.");
 
     const membership = await prisma.userOng.create({
       data: {
@@ -296,19 +251,8 @@ export class OngService {
     return membership;
   }
 
-  async updateMemberRole(adminUserId: string, ongId: string, memberId: string, newRole: "admin" | "finance_manager" | "member") {
-    const adminMembership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId: adminUserId,
-          ongId,
-        },
-      },
-    });
-
-    if (!adminMembership || adminMembership.role !== "admin" || !adminMembership.active) {
-      throw new AppError("Apenas administradores podem alterar funções de membros.", 403);
-    }
+  async updateMemberRole(adminUserId: string, ongId: string, memberId: string, newRole: "gestor" | "finance_manager" | "member") {
+    requireManager(await getOngAccess(adminUserId, ongId), "Apenas o gestor pode alterar funções de membros.");
 
     const targetMember = await prisma.userOng.findUnique({
       where: { id: memberId },
@@ -318,14 +262,14 @@ export class OngService {
       throw new AppError("Membro ativo não encontrado nesta organização.", 404);
     }
 
-    // Se estiver rebaixando um admin, verificar se há pelo menos 1 outro admin ativo
-    if (targetMember.role === "admin" && newRole !== "admin") {
-      const adminCount = await prisma.userOng.count({
-        where: { ongId, role: "admin", active: true },
+    // A organização precisa manter pelo menos 1 gestor ativo
+    if (targetMember.role === "gestor" && newRole !== "gestor") {
+      const managerCount = await prisma.userOng.count({
+        where: { ongId, role: "gestor", active: true },
       });
 
-      if (adminCount <= 1) {
-        throw new AppError("Não é possível alterar a função do único administrador ativo da organização.", 400);
+      if (managerCount <= 1) {
+        throw new AppError("A organização precisa de pelo menos 1 gestor. Promova outra pessoa antes de mudar este cargo.", 400);
       }
     }
 
@@ -343,17 +287,12 @@ export class OngService {
       const ong = await prisma.ong.findUnique({ where: { id: ongId }, select: { name: true } });
       const dashboardUrl = `${env.FRONTEND_URL || "http://localhost:5173"}/dashboard`;
 
-      const roleLabels: Record<string, string> = {
-        admin: "Administrador(a)",
-        finance_manager: "Gestor(a) Financeiro",
-        member: "Voluntário(a) / Membro",
-      };
 
       if (updated.user?.email) {
         const html = memberRoleUpdatedEmailTemplate({
           userName: updated.user.name,
           ongName: ong?.name || "Sua organização",
-          newRoleLabel: roleLabels[newRole] || newRole,
+          newRoleLabel: ROLE_LABELS[newRole] || newRole,
           dashboardUrl,
         });
 
@@ -371,18 +310,7 @@ export class OngService {
   }
 
   async removeMember(adminUserId: string, ongId: string, memberId: string) {
-    const adminMembership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId: adminUserId,
-          ongId,
-        },
-      },
-    });
-
-    if (!adminMembership || adminMembership.role !== "admin" || !adminMembership.active) {
-      throw new AppError("Apenas administradores podem inativar membros.", 403);
-    }
+    requireManager(await getOngAccess(adminUserId, ongId), "Apenas o gestor pode inativar membros.");
 
     const targetMember = await prisma.userOng.findUnique({
       where: { id: memberId },
@@ -392,14 +320,14 @@ export class OngService {
       throw new AppError("Membro ativo não encontrado nesta organização.", 404);
     }
 
-    // Se o membro for admin, impedir a inativação se for o único admin ativo
-    if (targetMember.role === "admin") {
-      const adminCount = await prisma.userOng.count({
-        where: { ongId, role: "admin", active: true },
+    // Não deixa a organização sem gestor
+    if (targetMember.role === "gestor") {
+      const managerCount = await prisma.userOng.count({
+        where: { ongId, role: "gestor", active: true },
       });
 
-      if (adminCount <= 1) {
-        throw new AppError("Ação bloqueada: A organização precisa ter pelo menos 1 administrador ativo.", 400);
+      if (managerCount <= 1) {
+        throw new AppError("Ação bloqueada: a organização precisa ter pelo menos 1 gestor ativo.", 400);
       }
     }
 
@@ -413,18 +341,7 @@ export class OngService {
   }
 
   async generateInviteLink(ongId: string, userId: string) {
-    const adminMembership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!adminMembership || adminMembership.role !== "admin" || !adminMembership.active) {
-      throw new AppError("Apenas administradores podem gerar links de convite.", 403);
-    }
+    requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode gerar links de convite.");
 
     const token = crypto.randomBytes(16).toString("hex");
 
@@ -501,18 +418,10 @@ export class OngService {
   }
 
   async getDashboardStats(userId: string, ongId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não é membro ativo desta organização.", 403);
-    }
+    const access = await getOngAccess(userId, ongId);
+    const { permissions } = access;
+    // Contagem de tarefas segue o que o cargo enxerga no quadro
+    const taskWhere = permissions.tasksScope === "all" ? { ongId } : { ongId, assignedToId: userId };
 
     const [
       totalMembers,
@@ -526,21 +435,23 @@ export class OngService {
         where: { ongId, active: true },
       }),
       prisma.kanbanTask.count({
-        where: { ongId, status: "concluido" },
+        where: { ...taskWhere, status: "concluido" },
       }),
       prisma.kanbanTask.count({
-        where: { ongId, status: { not: "concluido" } },
+        where: { ...taskWhere, status: { not: "concluido" } },
       }),
       prisma.kanbanTask.count({
-        where: { ongId },
+        where: taskWhere,
       }),
       prisma.event.count({
         where: { ongId, status: "ativo" },
       }),
-      prisma.financial.findMany({
-        where: { ongId },
-        select: { type: true, amount: true, status: true },
-      }),
+      permissions.finance === "none"
+        ? Promise.resolve([] as { type: string; amount: unknown; status: string }[])
+        : prisma.financial.findMany({
+            where: { ongId },
+            select: { type: true, amount: true, status: true },
+          }),
     ]);
 
     let totalReceitas = 0;
@@ -563,7 +474,8 @@ export class OngService {
       pendingTasks,
       totalTasks,
       activeEvents,
-      financial: {
+      // null quando o cargo não tem acesso ao financeiro
+      financial: permissions.finance === "none" ? null : {
         totalReceitas,
         totalDespesas,
         balance: totalReceitas - totalDespesas,
@@ -571,5 +483,22 @@ export class OngService {
       },
     };
   }
-}
 
+  /** Permissões configuradas para cada cargo (o gestor sempre tem acesso total). */
+  async getRolePermissions(userId: string, ongId: string) {
+    requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode ver as permissões dos cargos.");
+    return getAllRolePermissions(ongId);
+  }
+
+  async updateRolePermissions(userId: string, ongId: string, role: ConfigurableRole, permissions: RolePermissions) {
+    requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode alterar as permissões dos cargos.");
+
+    await prisma.ongRolePermission.upsert({
+      where: { ongId_role: { ongId, role } },
+      create: { ongId, role, ...permissions },
+      update: permissions,
+    });
+
+    return getAllRolePermissions(ongId);
+  }
+}

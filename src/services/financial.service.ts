@@ -2,31 +2,15 @@ import PDFDocument from "pdfkit";
 import { prisma } from "../config/prisma.js";
 import { CreateFinancialInput, UpdateFinancialInput, ListFinancialQuery, SummaryFinancialQuery } from "../interfaces/financial.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
+import { getOngAccess, requireFinance, requireMembership } from "./access.service.js";
+import { resolveCategory } from "./financialCategory.service.js";
 
 export class FinancialService {
-  private async getMembership(userId: string, ongId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
-    }
-
-    return membership;
-  }
-
   async createTransaction(userId: string, ongId: string, data: CreateFinancialInput) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin" && membership.role !== "finance_manager") {
-      throw new AppError("Apenas administradores ou gestores financeiros podem criar lançamentos.", 403);
-    }
+    const access = await getOngAccess(userId, ongId);
+    requireFinance(access, "manage");
+    const membershipId = requireMembership(access);
+    const category = await resolveCategory(ongId, data.categoryId, data.type);
 
     const transaction = await prisma.financial.create({
       data: {
@@ -34,11 +18,12 @@ export class FinancialService {
         type: data.type,
         amount: data.amount,
         description: data.description,
-        category: data.category,
+        category: category.name,
+        categoryId: category.id,
         date: new Date(data.date),
         status: data.status,
         notes: data.notes,
-        createdById: membership.id,
+        createdById: membershipId,
       },
       include: {
         createdBy: {
@@ -53,7 +38,7 @@ export class FinancialService {
   }
 
   async listTransactions(userId: string, ongId: string, query: ListFinancialQuery) {
-    await this.getMembership(userId, ongId);
+    requireFinance(await getOngAccess(userId, ongId), "view");
 
     const where: any = { ongId };
 
@@ -61,8 +46,8 @@ export class FinancialService {
       where.type = query.type;
     }
 
-    if (query.category) {
-      where.category = query.category;
+    if (query.categoryId) {
+      where.categoryId = query.categoryId;
     }
 
     if (query.status) {
@@ -109,7 +94,7 @@ export class FinancialService {
   }
 
   async getSummary(userId: string, ongId: string, query: SummaryFinancialQuery) {
-    await this.getMembership(userId, ongId);
+    requireFinance(await getOngAccess(userId, ongId), "view");
 
     const where: any = { ongId };
 
@@ -162,11 +147,7 @@ export class FinancialService {
   }
 
   async updateTransaction(userId: string, ongId: string, id: string, data: UpdateFinancialInput) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin" && membership.role !== "finance_manager") {
-      throw new AppError("Apenas administradores ou gestores financeiros podem editar lançamentos financeiros.", 403);
-    }
+    requireFinance(await getOngAccess(userId, ongId), "manage");
 
     const existing = await prisma.financial.findFirst({
       where: { id, ongId },
@@ -176,13 +157,23 @@ export class FinancialService {
       throw new AppError("Lançamento financeiro não encontrado.", 404);
     }
 
+    // Mudou o tipo ou a categoria: a categoria precisa existir e ser do tipo final
+    const finalType = data.type ?? existing.type;
+    let category: { id: string; name: string } | null = null;
+    if (data.categoryId !== undefined || (data.type !== undefined && data.type !== existing.type)) {
+      const categoryId = data.categoryId ?? existing.categoryId;
+      if (!categoryId) throw new AppError("Escolha uma categoria para o lançamento.", 400);
+      category = await resolveCategory(ongId, categoryId, finalType);
+    }
+
     const updated = await prisma.financial.update({
       where: { id },
       data: {
         type: data.type !== undefined ? data.type : existing.type,
         amount: data.amount !== undefined ? data.amount : existing.amount,
         description: data.description !== undefined ? data.description : existing.description,
-        category: data.category !== undefined ? data.category : existing.category,
+        category: category ? category.name : existing.category,
+        categoryId: category ? category.id : existing.categoryId,
         date: data.date !== undefined ? new Date(data.date) : existing.date,
         status: data.status !== undefined ? data.status : existing.status,
         notes: data.notes !== undefined ? data.notes : existing.notes,
@@ -200,11 +191,7 @@ export class FinancialService {
   }
 
   async deleteTransaction(userId: string, ongId: string, id: string) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin" && membership.role !== "finance_manager") {
-      throw new AppError("Apenas administradores ou gestores financeiros podem excluir lançamentos financeiros.", 403);
-    }
+    requireFinance(await getOngAccess(userId, ongId), "manage");
 
     const existing = await prisma.financial.findFirst({
       where: { id, ongId },
@@ -222,12 +209,12 @@ export class FinancialService {
   }
 
   async exportTransactions(userId: string, ongId: string, query: ListFinancialQuery, format: "csv" | "pdf" = "csv") {
-    await this.getMembership(userId, ongId);
+    requireFinance(await getOngAccess(userId, ongId), "view");
 
     const where: any = { ongId };
 
     if (query.type) where.type = query.type;
-    if (query.category) where.category = query.category;
+    if (query.categoryId) where.categoryId = query.categoryId;
     if (query.status) where.status = query.status;
 
     if (query.startDate || query.endDate) {

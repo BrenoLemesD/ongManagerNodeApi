@@ -8,7 +8,10 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
-    "prisma:db:push": "prisma db push"
+    "prisma:db:push": "prisma db push",
+    "db:migrate-data": "tsx src/scripts/migrateRolesAndCategories.ts",
+    "superadmin": "tsx src/scripts/setSuperAdmin.ts",
+    "seed:demo": "tsx src/scripts/seedDemo.ts"
   },
   "keywords": [
     "express",

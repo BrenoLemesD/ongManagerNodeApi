@@ -9,9 +9,24 @@ router.use(authMiddleware);
 
 /**
  * @openapi
- * /ong/{ongId}/financial:
+ * /ong/{ongId}/financial/categories:
+ *   get:
+ *     summary: Listar categorias de lançamento da organização (com quantidade de uso)
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Categorias de receita e despesa.
  *   post:
- *     summary: Criar novo lançamento financeiro (Admin ou Finance Manager)
+ *     summary: Criar categoria (quem gerencia o financeiro)
  *     tags: [Financeiro]
  *     security:
  *       - cookieAuth: []
@@ -28,7 +43,103 @@ router.use(authMiddleware);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [type, amount, description, category, date]
+ *             required: [type, name]
+ *             properties:
+ *               type:
+ *                 type: string
+ *                 enum: [receita, despesa]
+ *               name:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Categoria criada.
+ *       409:
+ *         description: Já existe categoria com esse nome.
+ */
+router.get("/categories", financialController.listCategories);
+router.post("/categories", financialController.createCategory);
+
+/**
+ * @openapi
+ * /ong/{ongId}/financial/categories/{categoryId}:
+ *   patch:
+ *     summary: Renomear categoria (atualiza o nome nos lançamentos)
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: categoryId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Categoria renomeada.
+ *   delete:
+ *     summary: Excluir categoria sem lançamentos
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: categoryId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Categoria excluída.
+ *       409:
+ *         description: Categoria em uso.
+ */
+router.patch("/categories/:categoryId", financialController.updateCategory);
+router.delete("/categories/:categoryId", financialController.deleteCategory);
+
+/**
+ * @openapi
+ * /ong/{ongId}/financial:
+ *   post:
+ *     summary: Criar novo lançamento financeiro (cargos que gerenciam o financeiro)
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [type, amount, description, categoryId, date]
  *             properties:
  *               type:
  *                 type: string
@@ -38,7 +149,7 @@ router.use(authMiddleware);
  *                 example: 1500.50
  *               description:
  *                 type: string
- *               category:
+ *               categoryId:
  *                 type: string
  *               date:
  *                 type: string
@@ -77,7 +188,7 @@ router.use(authMiddleware);
  *           type: string
  *           enum: [receita, despesa]
  *       - in: query
- *         name: category
+ *         name: categoryId
  *         schema:
  *           type: string
  *       - in: query
@@ -155,7 +266,7 @@ router.get("/summary", financialController.getSummary);
  *           type: string
  *           enum: [receita, despesa]
  *       - in: query
- *         name: category
+ *         name: categoryId
  *         schema:
  *           type: string
  *       - in: query

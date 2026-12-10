@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { OngService } from "../services/ong.service.js";
-import { createOngSchema, updateOngSchema, createVolunteerSchema, addMemberSchema, updateMemberRoleSchema } from "../interfaces/ong.interface.js";
+import { createOngSchema, updateOngSchema, createVolunteerSchema, addMemberSchema, updateMemberRoleSchema, updateRolePermissionsSchema } from "../interfaces/ong.interface.js";
 
 const ongService = new OngService();
 
@@ -93,6 +93,23 @@ export class OngController {
       const data = updateMemberRoleSchema.parse(req.body);
       const updated = await ongService.updateMemberRole(req.user!.id, ongId, memberId, data.role);
       res.status(200).json(updated);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getRolePermissions(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      res.status(200).json(await ongService.getRolePermissions(req.user!.id, req.params.id));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateRolePermissions(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = updateRolePermissionsSchema.parse(req.body);
+      res.status(200).json(await ongService.updateRolePermissions(req.user!.id, req.params.id, data.role, data.permissions));
     } catch (error) {
       next(error);
     }

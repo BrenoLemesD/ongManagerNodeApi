@@ -52,8 +52,9 @@ src/
 - **`DELETE /ong/:id`**: Exclusão da ONG via **Soft Delete** (`active: false` - Admin).
 - **`GET /ong/:ongId/members`**: Listagem de membros e voluntários da ONG.
 - **`POST /ong/:ongId/volunteers`**: Cadastro de novos voluntários na ONG.
-- **`PATCH /ong/:ongId/members/:memberId/role`**: Alteração de cargo do membro (`admin`, `finance_manager`, `member`).
-- **`DELETE /ong/:ongId/members/:memberId`**: Remoção de membro com proteção (impede remover o único admin ativo).
+- **`PATCH /ong/:ongId/members/:memberId/role`**: Alteração de cargo do membro (`gestor`, `finance_manager`, `member`).
+- **`DELETE /ong/:ongId/members/:memberId`**: Remoção de membro com proteção (impede remover o único gestor ativo).
+- **`GET/PUT /ong/:ongId/permissions`**: O gestor define o que cada cargo acessa (ver abaixo).
 
 ### 🔗 3. Sistema de Convites por Link (`/ong/...`)
 - **`POST /ong/:id/invites`**: Geração de link de convite único da ONG (Admin).
@@ -73,6 +74,7 @@ src/
 - **`POST /ong/:ongId/financial/transactions`**: Lançamento de novas receitas ou despesas.
 - **`PUT /ong/:ongId/financial/transactions/:id`**: Edição de lançamento financeiro existente.
 - **`DELETE /ong/:ongId/financial/transactions/:id`**: Exclusão de lançamento financeiro.
+- **`GET/POST /ong/:ongId/financial/categories`** e **`PATCH/DELETE /ong/:ongId/financial/categories/:categoryId`**: Categorias cadastradas por organização, separadas por receita e despesa. Todo lançamento usa uma categoria cadastrada (`categoryId`); renomear atualiza os lançamentos e só é possível excluir categoria sem uso. Organizações novas já começam com categorias padrão.
 
 ---
 
@@ -110,9 +112,21 @@ FRONTEND_URL="http://localhost:5173"
 ```
 
 ### Dados de demonstração (opcional)
-Cria o usuário `admin@gmail.com` e a ONG "Instituto Esperança Viva" com dados de outubro e novembro de 2026 (membros, financeiro, tarefas e eventos). Pode ser executado novamente: recria apenas os dados da demonstração.
+Cria o usuário `admin@gmail.com` (administrador do sistema e gestor da demo) e a ONG "Instituto Esperança Viva" com dados de outubro e novembro de 2026 (membros, financeiro, tarefas e eventos). Pode ser executado novamente: recria apenas os dados da demonstração.
 ```bash
-npx tsx src/scripts/seedDemo.ts
+npm run seed:demo
+```
+
+### Banco que já tinha dados antes dos perfis e categorias
+Depois do `db push`, converte o cargo `admin` em `gestor` e transforma as categorias antigas (texto livre) em categorias cadastradas. Pode rodar mais de uma vez.
+```bash
+npm run db:migrate-data
+```
+
+### Administrador do sistema
+```bash
+npm run superadmin -- seu@email.com           # promove
+npm run superadmin -- seu@email.com --remove  # volta a usuário comum
 ```
 
 ### 3. Executar as Migrações do Prisma
@@ -129,11 +143,23 @@ O servidor estará rodando em **`http://localhost:3333`**.
 
 ---
 
-## 🛡️ Níveis de Permissão (RBAC por ONG)
+## 🛡️ Perfis e Permissões
 
-- **`admin`**: Acesso total (gerenciamento de membros, tarefas e financeiro).
-- **`finance_manager`**: Gestão financeira completa (extrato, lançamentos e resumo).
-- **`member` / `colaborador`**: Visualização e movimentação básica de tarefas no Kanban e consulta do resumo financeiro.
+**Plataforma**
+- **Administrador do sistema** (`User.role = "superadmin"`): dono do SocialElo. Vê todas as organizações e entra em qualquer uma com acesso total, mesmo sem ser membro.
+
+**Organização** (`UserOng.role`)
+- **`gestor`**: quem criou ou gerencia a organização. Acesso total, sempre: membros, cargos, permissões, tarefas, financeiro e eventos.
+- **`finance_manager`** (gestor financeiro) e **`member`** (voluntário): o gestor define o que cada cargo acessa em `PUT /ong/:ongId/permissions`:
+
+| Permissão | Valores | Padrão gestor financeiro | Padrão voluntário |
+|---|---|---|---|
+| `tasksScope` | `all` (todas as tarefas) ou `own` (só as atribuídas à pessoa) | `own` | `own` |
+| `tasksManage` | criar, editar, atribuir, concluir e excluir tarefas | `false` | `false` |
+| `finance` | `none`, `view` ou `manage` | `manage` | `view` |
+| `events` | `none`, `view` ou `manage` | `view` | `view` |
+
+As regras ficam em `src/services/access.service.ts` (`getOngAccess` e os `require*`), usadas por todos os serviços.
 
 ---
 

@@ -11,6 +11,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { PrismaClient } from "@prisma/client";
+import { createDefaultCategories } from "../services/financialCategory.service.js";
 
 const prisma = new PrismaClient();
 
@@ -50,9 +51,9 @@ function cnpjWithDigits(base12: string) {
 }
 
 const members = [
-  { key: "admin", name: "Administrador", email: ADMIN_EMAIL, phone: "(11) 98765-4321", role: "admin", joined: "2026-09-28" },
+  { key: "admin", name: "Administrador", email: ADMIN_EMAIL, phone: "(11) 98765-4321", role: "gestor", joined: "2026-09-28" },
   { key: "carla", name: "Carla Mendonça", email: "carla.mendonca@esperancaviva.org", phone: "(11) 99812-3344", role: "finance_manager", joined: "2026-10-01" },
-  { key: "joao", name: "João Pedro Santos", email: "joao.santos@esperancaviva.org", phone: "(11) 97455-1020", role: "admin", joined: "2026-10-01" },
+  { key: "joao", name: "João Pedro Santos", email: "joao.santos@esperancaviva.org", phone: "(11) 97455-1020", role: "gestor", joined: "2026-10-01" },
   { key: "fernanda", name: "Fernanda Alves", email: "fernanda.alves@esperancaviva.org", phone: "(11) 96320-7781", role: "member", joined: "2026-10-03" },
   { key: "marcos", name: "Marcos Vinícius Rocha", email: "marcos.rocha@esperancaviva.org", phone: "(11) 95544-8890", role: "member", joined: "2026-10-06" },
   { key: "aline", name: "Aline Costa", email: "aline.costa@esperancaviva.org", phone: "(11) 94103-2256", role: "member", joined: "2026-10-09" },
@@ -105,6 +106,8 @@ async function main() {
         email: m.email,
         phone: m.phone,
         password: m.key === "admin" ? adminHash : memberHash,
+        // admin@gmail.com é o administrador do sistema (dono da plataforma)
+        role: m.key === "admin" ? "superadmin" : "user",
         createdAt,
       },
     });
@@ -178,8 +181,29 @@ async function main() {
     { type: "despesa", amount: 85, description: "Tarifas bancárias", category: "outro", date: "2026-11-30", by: "carla", status: "pendente" },
   ];
 
+  // Categorias: as padrão + as usadas nos lançamentos de demonstração
+  await createDefaultCategories(prisma, ong.id);
+  const CATEGORY_NAMES: Record<string, string> = {
+    doacao: "Doação", convenio: "Convênio", edital: "Edital", evento: "Evento", aluguel: "Aluguel",
+    salario: "Salário", insumos: "Insumos", manutencao: "Manutenção", transporte: "Transporte", outro: "Outro",
+  };
+  const categoryIds = new Map<string, { id: string; name: string }>();
+  for (const c of await prisma.financialCategory.findMany({ where: { ongId: ong.id } })) {
+    categoryIds.set(`${c.type}:${c.name}`, { id: c.id, name: c.name });
+  }
+  async function categoryFor(type: string, slug: string) {
+    const name = CATEGORY_NAMES[slug] ?? slug;
+    const key = `${type}:${name}`;
+    if (!categoryIds.has(key)) {
+      const c = await prisma.financialCategory.create({ data: { ongId: ong.id, type, name } });
+      categoryIds.set(key, { id: c.id, name: c.name });
+    }
+    return categoryIds.get(key)!;
+  }
+
   for (const f of fin) {
     const date = d(f.date, "12:00");
+    const category = await categoryFor(f.type, f.category);
     const createdAt = (f.status ?? "confirmado") === "pendente" ? d("2026-11-08", "15:00") : addHours(date, 2 + rand() * 6);
     await prisma.financial.create({
       data: {
@@ -187,7 +211,8 @@ async function main() {
         type: f.type,
         amount: f.amount,
         description: f.description,
-        category: f.category,
+        category: category.name,
+        categoryId: category.id,
         date,
         status: f.status ?? "confirmado",
         notes: f.notes,

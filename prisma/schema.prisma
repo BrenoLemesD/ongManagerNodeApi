@@ -13,7 +13,7 @@ model User {
   email              String               @unique
   password           String
   phone              String?
-  role               String               @default("user")
+  role               String               @default("user") // "user" | "superadmin" (dono da plataforma)
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt
   ongs               UserOng[]
@@ -37,6 +37,8 @@ model Ong {
   financialTransactions Financial[]
   invites               OngInviteToken[]
   events                Event[]
+  financialCategories   FinancialCategory[]
+  rolePermissions       OngRolePermission[]
 }
 
 model OngInviteToken {
@@ -61,7 +63,7 @@ model UserOng {
   id                    String      @id @default(cuid())
   userId                String
   ongId                 String
-  role                  String      @default("member") // "admin" | "finance_manager" | "member"
+  role                  String      @default("member") // "gestor" | "finance_manager" | "member"
   active                Boolean     @default(true)
   createdAt             DateTime    @default(now())
   user                  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -109,7 +111,8 @@ model Financial {
   type        String // "receita" | "despesa"
   amount      Decimal  @db.Decimal(10, 2)
   description String
-  category    String // ex: "salario", "aluguel", "doacao", "outro"
+  category    String // nome da categoria (cópia de FinancialCategory.name, usada em relatórios)
+  categoryId  String?
   date        DateTime
   createdById String
   status      String   @default("confirmado") // "pendente" | "confirmado"
@@ -118,9 +121,42 @@ model Financial {
   updatedAt   DateTime @updatedAt
   ong         Ong      @relation(fields: [ongId], references: [id], onDelete: Cascade)
   createdBy   UserOng  @relation("CreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  categoryRef FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
   @@index([ongId, date])
   @@index([ongId, createdAt])
+  @@index([categoryId])
+}
+
+/// Categorias de lançamento cadastradas por organização (separadas por tipo)
+model FinancialCategory {
+  id           String      @id @default(cuid())
+  ongId        String
+  type         String // "receita" | "despesa"
+  name         String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  ong          Ong         @relation(fields: [ongId], references: [id], onDelete: Cascade)
+  transactions Financial[]
+
+  @@unique([ongId, type, name])
+  @@index([ongId, type])
+}
+
+/// O que cada cargo (exceto o gestor, que pode tudo) acessa dentro da organização.
+/// Sem registro para o cargo, valem os padrões de src/services/access.service.ts.
+model OngRolePermission {
+  id          String   @id @default(cuid())
+  ongId       String
+  role        String // "finance_manager" | "member"
+  tasksScope  String   @default("own") // "all" | "own"
+  tasksManage Boolean  @default(false)
+  finance     String   @default("view") // "none" | "view" | "manage"
+  events      String   @default("view") // "none" | "view" | "manage"
+  updatedAt   DateTime @updatedAt
+  ong         Ong      @relation(fields: [ongId], references: [id], onDelete: Cascade)
+
+  @@unique([ongId, role])
 }
 
 model Event {

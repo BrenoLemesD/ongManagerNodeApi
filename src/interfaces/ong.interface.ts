@@ -21,11 +21,21 @@ export const createVolunteerSchema = z.object({
 
 export const addMemberSchema = z.object({
   userId: z.string().min(1, "ID do usuário é obrigatório"),
-  role: z.enum(["admin", "finance_manager", "member"]).default("member"),
+  role: z.enum(["gestor", "finance_manager", "member"]).default("member"),
 });
 
 export const updateMemberRoleSchema = z.object({
-  role: z.enum(["admin", "finance_manager", "member"]),
+  role: z.enum(["gestor", "finance_manager", "member"]),
+});
+
+export const updateRolePermissionsSchema = z.object({
+  role: z.enum(["finance_manager", "member"]),
+  permissions: z.object({
+    tasksScope: z.enum(["all", "own"]),
+    tasksManage: z.boolean(),
+    finance: z.enum(["none", "view", "manage"]),
+    events: z.enum(["none", "view", "manage"]),
+  }),
 });
 
 export type CreateOngInput = z.infer<typeof createOngSchema>;
@@ -33,3 +43,4 @@ export type UpdateOngInput = z.infer<typeof updateOngSchema>;
 export type CreateVolunteerInput = z.infer<typeof createVolunteerSchema>;
 export type AddMemberInput = z.infer<typeof addMemberSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
+export type UpdateRolePermissionsInput = z.infer<typeof updateRolePermissionsSchema>;

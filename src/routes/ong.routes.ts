@@ -249,7 +249,7 @@ router.post("/:id/volunteers", ongController.createVolunteer);
  * @openapi
  * /ong/{id}/members/{memberId}/role:
  *   patch:
- *     summary: Alterar função/cargo do membro na ONG (Admin)
+ *     summary: Alterar cargo do membro na organização (gestor)
  *     tags: [ONGs / Voluntários]
  *     security:
  *       - cookieAuth: []
@@ -275,14 +275,76 @@ router.post("/:id/volunteers", ongController.createVolunteer);
  *             properties:
  *               role:
  *                 type: string
- *                 enum: [admin, finance_manager, member]
+ *                 enum: [gestor, finance_manager, member]
  *     responses:
  *       200:
  *         description: Cargo atualizado com sucesso.
  *       400:
- *         description: Impedido ao tentar rebaixar o único admin da ONG.
+ *         description: Impedido ao tentar rebaixar o único gestor da organização.
  */
 router.patch("/:id/members/:memberId/role", ongController.updateMemberRole);
+
+/**
+ * @openapi
+ * /ong/{id}/permissions:
+ *   get:
+ *     summary: Permissões de cada cargo (gestor). O gestor sempre tem acesso total.
+ *     tags: [ONGs / Voluntários]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: "{ finance_manager: {...}, member: {...} } com tasksScope, tasksManage, finance e events."
+ *   put:
+ *     summary: Definir as permissões de um cargo (gestor)
+ *     tags: [ONGs / Voluntários]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [role, permissions]
+ *             properties:
+ *               role:
+ *                 type: string
+ *                 enum: [finance_manager, member]
+ *               permissions:
+ *                 type: object
+ *                 properties:
+ *                   tasksScope:
+ *                     type: string
+ *                     enum: [all, own]
+ *                   tasksManage:
+ *                     type: boolean
+ *                   finance:
+ *                     type: string
+ *                     enum: [none, view, manage]
+ *                   events:
+ *                     type: string
+ *                     enum: [none, view, manage]
+ *     responses:
+ *       200:
+ *         description: Permissões atualizadas de todos os cargos.
+ */
+router.get("/:id/permissions", ongController.getRolePermissions);
+router.put("/:id/permissions", ongController.updateRolePermissions);
 
 /**
  * @openapi

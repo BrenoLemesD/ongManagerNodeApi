@@ -4,6 +4,7 @@ import { env } from "../config/env.js";
 import { sendMailSafe } from "../config/mail.js";
 import { eventTicketEmailTemplate } from "../templates/emails/eventTicket.template.js";
 import { AppError } from "../middlewares/error.middleware.js";
+import { getOngAccess, requireEvents } from "./access.service.js";
 import {
   CreateEventInput,
   UpdateEventInput,
@@ -22,29 +23,8 @@ export class EventService {
     return `${frontendUrl}/eventos/${eventId}`;
   }
 
-  private async getMembership(userId: string, ongId: string) {
-    const membership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
-          userId,
-          ongId,
-        },
-      },
-    });
-
-    if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
-    }
-
-    return membership;
-  }
-
   async createEvent(userId: string, ongId: string, data: CreateEventInput) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem cadastrar eventos.", 403);
-    }
+    requireEvents(await getOngAccess(userId, ongId), "manage");
 
     const inviteToken = crypto.randomBytes(12).toString("hex");
 
@@ -87,7 +67,7 @@ export class EventService {
   }
 
   async getEvents(userId: string, ongId: string) {
-    await this.getMembership(userId, ongId);
+    requireEvents(await getOngAccess(userId, ongId), "view");
 
     const events = await prisma.event.findMany({
       where: { ongId },
@@ -124,7 +104,7 @@ export class EventService {
   }
 
   async getEventById(userId: string, ongId: string, eventId: string) {
-    await this.getMembership(userId, ongId);
+    requireEvents(await getOngAccess(userId, ongId), "view");
 
     const event = await prisma.event.findFirst({
       where: { id: eventId, ongId },
@@ -165,11 +145,7 @@ export class EventService {
     eventId: string,
     data: UpdateEventInput
   ) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem editar eventos.", 403);
-    }
+    requireEvents(await getOngAccess(userId, ongId), "manage");
 
     const existingEvent = await prisma.event.findFirst({
       where: { id: eventId, ongId },
@@ -226,11 +202,7 @@ export class EventService {
   }
 
   async deleteEvent(userId: string, ongId: string, eventId: string) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem excluir eventos.", 403);
-    }
+    requireEvents(await getOngAccess(userId, ongId), "manage");
 
     const existingEvent = await prisma.event.findFirst({
       where: { id: eventId, ongId },
@@ -254,7 +226,7 @@ export class EventService {
     search?: string,
     status?: string
   ) {
-    await this.getMembership(userId, ongId);
+    requireEvents(await getOngAccess(userId, ongId), "view");
 
     const event = await prisma.event.findFirst({
       where: { id: eventId, ongId },
@@ -295,11 +267,7 @@ export class EventService {
     guestId: string,
     data: UpdateGuestStatusInput
   ) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem alterar o status de convidados.", 403);
-    }
+    requireEvents(await getOngAccess(userId, ongId), "manage");
 
     const guest = await prisma.eventGuest.findFirst({
       where: { id: guestId, eventId, event: { ongId } },
@@ -323,11 +291,7 @@ export class EventService {
     eventId: string,
     guestId: string
   ) {
-    const membership = await this.getMembership(userId, ongId);
-
-    if (membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem remover convidados.", 403);
-    }
+    requireEvents(await getOngAccess(userId, ongId), "manage");
 
     const guest = await prisma.eventGuest.findFirst({
       where: { id: guestId, eventId, event: { ongId } },

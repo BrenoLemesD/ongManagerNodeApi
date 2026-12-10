@@ -9,6 +9,7 @@ import { verificationCodeEmailTemplate } from "../templates/emails/verificationC
 import { passwordChangedEmailTemplate } from "../templates/emails/passwordChanged.template.js";
 import { RegisterInput, LoginInput, UpdateProfileInput, ForgotPasswordInput, ResetPasswordInput, AuthResponse, SendVerificationCodeInput } from "../interfaces/auth.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
+import { createDefaultCategories } from "./financialCategory.service.js";
 
 /**
  * Envia e-mail de autenticação (código/recuperação).
@@ -131,13 +132,15 @@ export class AuthService {
         },
       });
 
+      // Quem cadastra a organização é o gestor dela
       await prisma.userOng.create({
         data: {
           userId: user.id,
           ongId: ong.id,
-          role: "admin",
+          role: "gestor",
         },
       });
+      await createDefaultCategories(prisma, ong.id);
     }
 
     // Limpa os códigos de verificação após uso com sucesso

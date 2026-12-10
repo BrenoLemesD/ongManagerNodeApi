@@ -5,9 +5,13 @@ import {
   updateFinancialSchema,
   listFinancialQuerySchema,
   summaryFinancialQuerySchema,
+  createCategorySchema,
+  updateCategorySchema,
 } from "../interfaces/financial.interface.js";
+import { FinancialCategoryService } from "../services/financialCategory.service.js";
 
 const financialService = new FinancialService();
+const categoryService = new FinancialCategoryService();
 
 export class FinancialController {
   async createTransaction(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -75,6 +79,42 @@ export class FinancialController {
       res.setHeader("Content-Type", fileData.contentType);
       res.setHeader("Content-Disposition", `attachment; filename="${fileData.filename}"`);
       res.send(fileData.buffer);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listCategories(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      res.status(200).json(await categoryService.list(req.user!.id, req.params.ongId));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = createCategorySchema.parse(req.body);
+      res.status(201).json(await categoryService.create(req.user!.id, req.params.ongId, data));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = updateCategorySchema.parse(req.body);
+      const { ongId, categoryId } = req.params;
+      res.status(200).json(await categoryService.update(req.user!.id, ongId, categoryId, data));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteCategory(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { ongId, categoryId } = req.params;
+      res.status(200).json(await categoryService.remove(req.user!.id, ongId, categoryId));
     } catch (error) {
       next(error);
     }
