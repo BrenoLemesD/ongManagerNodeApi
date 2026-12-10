@@ -129,7 +129,7 @@ async function main() {
 
   const fin: Fin[] = [
     // Outubro
-    { type: "receita", amount: 5000, description: "Saldo inicial transferido da conta antiga", category: "outro", date: "2026-10-01", by: "admin", notes: "Migração para o ONGManager" },
+    { type: "receita", amount: 5000, description: "Saldo inicial transferido da conta antiga", category: "outro", date: "2026-10-01", by: "admin", notes: "Migração para o SocialElo" },
     { type: "despesa", amount: 1800, description: "Aluguel da sede - outubro", category: "aluguel", date: "2026-10-05", by: "carla" },
     { type: "receita", amount: 350, description: "Doação recorrente - Padaria Pão Nosso", category: "doacao", date: "2026-10-03", by: "carla" },
     { type: "despesa", amount: 186.4, description: "Conta de energia elétrica", category: "manutencao", date: "2026-10-07", by: "carla" },
@@ -211,7 +211,7 @@ async function main() {
   };
 
   const tasks: Task[] = [
-    { title: "Cadastrar membros da equipe no ONGManager", description: "Enviar convite para toda a diretoria e voluntários fixos.", priority: "alta", status: "concluido", created: "2026-10-01", deadline: "2026-10-05", by: "admin", to: "admin" },
+    { title: "Cadastrar membros da equipe no SocialElo", description: "Enviar convite para toda a diretoria e voluntários fixos.", priority: "alta", status: "concluido", created: "2026-10-01", deadline: "2026-10-05", by: "admin", to: "admin" },
     { title: "Lançar saldo e despesas fixas de outubro", description: "Aluguel, água, luz e internet.", priority: "alta", status: "concluido", created: "2026-10-02", deadline: "2026-10-08", by: "admin", to: "carla" },
     { title: "Organizar festa do Dia das Crianças", description: "Comprar brinquedos e doces, montar decoração no salão.", priority: "urgente", status: "concluido", created: "2026-10-02", deadline: "2026-10-11", by: "joao", to: "fernanda" },
     { title: "Montar e distribuir cestas básicas de outubro", description: "40 famílias cadastradas. Conferir lista atualizada.", priority: "alta", status: "concluido", created: "2026-10-06", deadline: "2026-10-12", by: "admin", to: "marcos" },
@@ -223,7 +223,7 @@ async function main() {
     { title: "Oficina de artesanato - turma de outubro", description: "4 encontros às quartas-feiras.", priority: "baixa", status: "concluido", created: "2026-10-05", deadline: "2026-10-28", by: "joao", to: "aline" },
     { title: "Montar e distribuir cestas básicas de novembro", description: "42 famílias. Incluir 2 novas famílias da triagem.", priority: "alta", status: "concluido", created: "2026-11-03", deadline: "2026-11-10", by: "admin", to: "marcos" },
     { title: "Fechar buffet do Jantar Beneficente", description: "Comparar 3 orçamentos e negociar sinal.", priority: "alta", status: "aguardando_aprovacao", created: "2026-10-26", deadline: "2026-11-13", by: "joao", to: "diego" },
-    { title: "Relatório financeiro de outubro para a diretoria", description: "Exportar PDF do ONGManager e apresentar na reunião.", priority: "media", status: "aguardando_aprovacao", created: "2026-11-02", deadline: "2026-11-12", by: "admin", to: "carla" },
+    { title: "Relatório financeiro de outubro para a diretoria", description: "Exportar PDF do SocialElo e apresentar na reunião.", priority: "media", status: "aguardando_aprovacao", created: "2026-11-02", deadline: "2026-11-12", by: "admin", to: "carla" },
     { title: "Vender convites do Jantar Beneficente", description: "Meta: 80 convites até 20/11.", priority: "alta", status: "em_andamento", created: "2026-10-28", deadline: "2026-11-20", by: "joao", to: "bianca" },
     { title: "Campanha Natal Solidário - arrecadação de brinquedos", description: "Pontos de coleta em 3 comércios parceiros.", priority: "alta", status: "em_andamento", created: "2026-11-01", deadline: "2026-11-28", by: "admin", to: "aline" },
     { title: "Rota e inscrições da Corrida Solidária 5K", description: "Autorização da subprefeitura e formulário de inscrição.", priority: "media", status: "em_andamento", created: "2026-11-04", deadline: "2026-11-24", by: "joao", to: "diego" },
@@ -332,7 +332,7 @@ async function main() {
       description: "Noite de confraternização com música ao vivo e leilão solidário. A renda financia o Natal Solidário das 42 famílias atendidas.",
       date: "2026-11-21", time: "20:00", location: "Espaço de Eventos Villa Verde - Av. Ragueb Chohfi, 1800", maxTickets: 120,
       status: "ativo", created: "2026-10-26", by: "joao", guests: 47, canceled: 2,
-      landing: { template: "modern", color: "#7c3aed", cta: "Garantir meu convite" },
+      landing: { template: "modern", color: "#0F766E", cta: "Garantir meu convite" },
     },
     {
       title: "Corrida Solidária 5K",
@@ -364,7 +364,7 @@ async function main() {
         inviteToken: crypto.randomBytes(12).toString("hex"),
         hasLandingPage: Boolean(e.landing),
         landingTemplate: e.landing?.template ?? "modern",
-        primaryColor: e.landing?.color ?? "#7c3aed",
+        primaryColor: e.landing?.color ?? "#0F766E",
         ctaText: e.landing?.cta ?? "Garantir meu Ingresso",
         bannerUrl: null,
         ongId: ong.id,

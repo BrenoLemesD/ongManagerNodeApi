@@ -1,6 +1,6 @@
-# 🛠️ ONGManager Node API
+# 🛠️ SocialElo Node API
 
-API RESTful desenvolvida para a plataforma **ONGManager**, um sistema multi-tenant projetado para automação e centralização da gestão de Organizações Não Governamentais (gestão de equipes/voluntários, tarefas kanban e controle financeiro).
+API RESTful desenvolvida para a plataforma **SocialElo** (antigo ONGManager), um sistema multi-tenant projetado para automação e centralização da gestão de organizações do terceiro setor (gestão de equipes/voluntários, tarefas kanban e controle financeiro).
 
 ---
 

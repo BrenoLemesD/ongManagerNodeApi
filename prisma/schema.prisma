@@ -134,7 +134,7 @@ model Event {
   inviteToken     String       @unique
   hasLandingPage  Boolean      @default(false)
   landingTemplate String?      @default("modern") // "modern" | "warm" | "minimal"
-  primaryColor    String?      @default("#7c3aed")
+  primaryColor    String?      @default("#0F766E")
   bannerUrl       String?
   ctaText         String?      @default("Garantir meu Ingresso")
   ongId           String

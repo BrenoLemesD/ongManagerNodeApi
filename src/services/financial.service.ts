@@ -15,7 +15,7 @@ export class FinancialService {
     });
 
     if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
+      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
     }
 
     return membership;
@@ -275,7 +275,7 @@ export class FinancialService {
         });
         doc.on("error", reject);
 
-        doc.fontSize(18).text("Relatório Financeiro - ONGManager", { align: "center" });
+        doc.fontSize(18).text("Relatório Financeiro - SocialElo", { align: "center" });
         doc.moveDown();
 
         doc.fontSize(12).text(`Total de Lançamentos: ${transactions.length}`);

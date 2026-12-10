@@ -15,17 +15,17 @@ export function resetPasswordEmailTemplate({
       Olá, <strong>${name}</strong>!
     </p>
     <p style="color: #3f3f46; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">
-      Recebemos uma solicitação para redefinir a sua senha de acesso à plataforma <strong>ONGManager</strong>. Clique no botão seguro abaixo para cadastrar uma nova senha:
+      Recebemos uma solicitação para redefinir a sua senha de acesso à plataforma <strong>SocialElo</strong>. Clique no botão seguro abaixo para cadastrar uma nova senha:
     </p>
     
     <div style="text-align: center; margin: 32px 0;">
-      <a href="${resetUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 14px 36px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 4px 14px rgba(124, 58, 237, 0.4);">
+      <a href="${resetUrl}" style="background-color: #0f766e; color: #ffffff; padding: 14px 36px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 15px; display: inline-block; box-shadow: 0 4px 14px rgba(15, 118, 110, 0.4);">
         Redefinir Minha Senha
       </a>
     </div>
     
-    <div style="background-color: #faf5ff; border: 1px solid #e9d5ff; border-radius: 8px; padding: 14px 16px; margin: 24px 0 0 0;">
-      <p style="color: #6b21a8; font-size: 13px; line-height: 1.5; margin: 0;">
+    <div style="background-color: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 14px 16px; margin: 24px 0 0 0;">
+      <p style="color: #115e59; font-size: 13px; line-height: 1.5; margin: 0;">
         ⏱️ <strong>Validade:</strong> Este link é temporário e expira em <strong>1 hora</strong> por motivos de segurança.
       </p>
     </div>
@@ -36,8 +36,8 @@ export function resetPasswordEmailTemplate({
   `;
 
   return emailBaseLayout({
-    title: "Recuperação de Senha - ONGManager",
-    previewText: "Instruções para redefinir sua senha no ONGManager",
+    title: "Recuperação de Senha - SocialElo",
+    previewText: "Instruções para redefinir sua senha no SocialElo",
     content,
   });
 }

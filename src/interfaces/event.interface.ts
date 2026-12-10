@@ -8,7 +8,7 @@ export const createEventSchema = z.object({
   maxTickets: z.coerce.number().int().min(1, "A quantidade de ingressos deve ser de no mínimo 1"),
   hasLandingPage: z.boolean().optional().default(false),
   landingTemplate: z.enum(["modern", "warm", "minimal"]).optional().default("modern"),
-  primaryColor: z.string().optional().default("#7c3aed"),
+  primaryColor: z.string().optional().default("#0F766E"),
   bannerUrl: z.string().optional(),
   ctaText: z.string().optional().default("Garantir meu Ingresso"),
 });

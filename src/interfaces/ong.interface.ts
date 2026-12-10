@@ -2,13 +2,13 @@ import { z } from "zod";
 import { strongPassword } from "./auth.interface.js";
 
 export const createOngSchema = z.object({
-  name: z.string().min(3, "Nome da ONG deve ter no mínimo 3 caracteres"),
+  name: z.string().min(3, "Nome da organização deve ter no mínimo 3 caracteres"),
   cnpj: z.string().optional(),
   description: z.string().optional(),
 });
 
 export const updateOngSchema = z.object({
-  name: z.string().min(3, "Nome da ONG deve ter no mínimo 3 caracteres").optional(),
+  name: z.string().min(3, "Nome da organização deve ter no mínimo 3 caracteres").optional(),
   cnpj: z.string().optional(),
   description: z.string().optional(),
 });

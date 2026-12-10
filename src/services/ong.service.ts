@@ -40,7 +40,7 @@ export class OngService {
     });
 
     if (!membership || membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem editar os dados da ONG.", 403);
+      throw new AppError("Apenas administradores podem editar os dados da organização.", 403);
     }
 
     const updatedOng = await prisma.ong.update({
@@ -66,7 +66,7 @@ export class OngService {
     });
 
     if (!membership || membership.role !== "admin") {
-      throw new AppError("Apenas administradores podem excluir a ONG.", 403);
+      throw new AppError("Apenas administradores podem excluir a organização.", 403);
     }
 
     // Soft delete: marca active como false
@@ -75,7 +75,7 @@ export class OngService {
       data: { active: false },
     });
 
-    return { message: "ONG desativada com sucesso (Soft Delete)." };
+    return { message: "Organização desativada com sucesso (Soft Delete)." };
   }
 
   async getUserOngs(userId: string) {
@@ -107,7 +107,7 @@ export class OngService {
     });
 
     if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
+      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
     }
 
     const ong = await prisma.ong.findFirst({
@@ -129,7 +129,7 @@ export class OngService {
     });
 
     if (!ong) {
-      throw new AppError("ONG não encontrada ou inativa.", 404);
+      throw new AppError("Organização não encontrada ou inativa.", 404);
     }
 
     return {
@@ -149,7 +149,7 @@ export class OngService {
     });
 
     if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
+      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
     }
 
     const members = await prisma.userOng.findMany({
@@ -223,7 +223,7 @@ export class OngService {
         });
         return reactivated;
       }
-      throw new AppError("Este usuário já é membro ativo desta ONG.", 400);
+      throw new AppError("Este usuário já é membro ativo desta organização.", 400);
     }
 
     const membership = await prisma.userOng.create({
@@ -251,7 +251,7 @@ export class OngService {
       if (membership.user?.email) {
         const html = volunteerWelcomeEmailTemplate({
           userName: membership.user.name,
-          ongName: ong?.name || "Sua ONG",
+          ongName: ong?.name || "Sua organização",
           userEmail: membership.user.email,
           roleTitle: "Voluntário(a)",
           loginUrl,
@@ -259,7 +259,7 @@ export class OngService {
 
         sendMailSafe({
           to: membership.user.email,
-          subject: `[Boas-vindas] Você agora faz parte da ONG ${ong?.name || "ONGManager"}`,
+          subject: `[Boas-vindas] Você agora faz parte da organização ${ong?.name || "SocialElo"}`,
           html,
         });
       }
@@ -315,7 +315,7 @@ export class OngService {
     });
 
     if (!targetMember || targetMember.ongId !== ongId || !targetMember.active) {
-      throw new AppError("Membro ativo não encontrado nesta ONG.", 404);
+      throw new AppError("Membro ativo não encontrado nesta organização.", 404);
     }
 
     // Se estiver rebaixando um admin, verificar se há pelo menos 1 outro admin ativo
@@ -325,7 +325,7 @@ export class OngService {
       });
 
       if (adminCount <= 1) {
-        throw new AppError("Não é possível alterar a função do único administrador ativo da ONG.", 400);
+        throw new AppError("Não é possível alterar a função do único administrador ativo da organização.", 400);
       }
     }
 
@@ -352,14 +352,14 @@ export class OngService {
       if (updated.user?.email) {
         const html = memberRoleUpdatedEmailTemplate({
           userName: updated.user.name,
-          ongName: ong?.name || "Sua ONG",
+          ongName: ong?.name || "Sua organização",
           newRoleLabel: roleLabels[newRole] || newRole,
           dashboardUrl,
         });
 
         sendMailSafe({
           to: updated.user.email,
-          subject: `[Atualização de Cargo] Seu cargo na ONG ${ong?.name || "ONGManager"} foi atualizado`,
+          subject: `[Atualização de Cargo] Seu cargo na organização ${ong?.name || "SocialElo"} foi atualizado`,
           html,
         });
       }
@@ -389,7 +389,7 @@ export class OngService {
     });
 
     if (!targetMember || targetMember.ongId !== ongId || !targetMember.active) {
-      throw new AppError("Membro ativo não encontrado nesta ONG.", 404);
+      throw new AppError("Membro ativo não encontrado nesta organização.", 404);
     }
 
     // Se o membro for admin, impedir a inativação se for o único admin ativo
@@ -399,7 +399,7 @@ export class OngService {
       });
 
       if (adminCount <= 1) {
-        throw new AppError("Ação bloqueada: A ONG precisa ter pelo menos 1 administrador ativo.", 400);
+        throw new AppError("Ação bloqueada: A organização precisa ter pelo menos 1 administrador ativo.", 400);
       }
     }
 
@@ -483,9 +483,9 @@ export class OngService {
           where: { id: existingMembership.id },
           data: { active: true, role: "member" },
         });
-        return { message: "Convite aceito! Seu acesso à ONG foi reativado com sucesso.", ongId: inviteDetails.ong.id };
+        return { message: "Convite aceito! Seu acesso à organização foi reativado com sucesso.", ongId: inviteDetails.ong.id };
       }
-      return { message: "Você já é membro ativo desta ONG.", ongId: inviteDetails.ong.id };
+      return { message: "Você já é membro ativo desta organização.", ongId: inviteDetails.ong.id };
     }
 
     await prisma.userOng.create({
@@ -497,7 +497,7 @@ export class OngService {
       },
     });
 
-    return { message: "Convite aceito com sucesso! Você agora é membro da ONG.", ongId: inviteDetails.ong.id };
+    return { message: "Convite aceito com sucesso! Você agora é membro da organização.", ongId: inviteDetails.ong.id };
   }
 
   async getDashboardStats(userId: string, ongId: string) {
@@ -511,7 +511,7 @@ export class OngService {
     });
 
     if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não é membro ativo desta ONG.", 403);
+      throw new AppError("Acesso negado. Você não é membro ativo desta organização.", 403);
     }
 
     const [

@@ -82,19 +82,19 @@ export function taskCompletedEmailTemplate({
     </div>
 
     <div style="text-align: center; margin: 28px 0 16px 0;">
-      <a href="${boardUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 13px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);">
+      <a href="${boardUrl}" style="background-color: #0f766e; color: #ffffff; padding: 13px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35);">
         Ver no Quadro Kanban
       </a>
     </div>
 
     <p style="color: #94a3b8; font-size: 12px; line-height: 1.5; margin: 24px 0 0 0; border-top: 1px solid #f1f5f9; padding-top: 16px;">
-      Você recebeu este e-mail por ser administrador da ONG <strong>${ongName}</strong>.
+      Você recebeu este e-mail por ser administrador da organização <strong>${ongName}</strong>.
     </p>
   `;
 
   return emailBaseLayout({
-    title: `Tarefa Finalizada: ${taskTitle} - ONGManager`,
-    previewText: `${completedByName} finalizou a tarefa "${taskTitle}" na ONG ${ongName}.`,
+    title: `Tarefa Finalizada: ${taskTitle} - SocialElo`,
+    previewText: `${completedByName} finalizou a tarefa "${taskTitle}" na organização ${ongName}.`,
     content,
   });
 }

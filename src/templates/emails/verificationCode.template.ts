@@ -17,21 +17,21 @@ export function verificationCodeEmailTemplate({
     <p style="color: #3f3f46; font-size: 15px; line-height: 1.6; margin: 0 0 20px 0;">
       ${
         ongName
-          ? `Para confirmar o cadastro da sua ONG <strong>${ongName}</strong> na plataforma <strong>ONGManager</strong>, utilize o código de verificação abaixo:`
-          : `Para confirmar a validação do seu e-mail na plataforma <strong>ONGManager</strong>, utilize o código de verificação abaixo:`
+          ? `Para confirmar o cadastro da sua organização <strong>${ongName}</strong> na plataforma <strong>SocialElo</strong>, utilize o código de verificação abaixo:`
+          : `Para confirmar a validação do seu e-mail na plataforma <strong>SocialElo</strong>, utilize o código de verificação abaixo:`
       }
     </p>
     
     <div style="text-align: center; margin: 32px 0;">
-      <div style="display: inline-block; background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); border: 2px dashed #7c3aed; border-radius: 12px; padding: 18px 36px;">
-        <span style="font-family: 'Courier New', Courier, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #6d28d9; display: block; margin-left: 8px;">
+      <div style="display: inline-block; background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%); border: 2px dashed #0f766e; border-radius: 12px; padding: 18px 36px;">
+        <span style="font-family: 'Courier New', Courier, monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #115e59; display: block; margin-left: 8px;">
           ${code}
         </span>
       </div>
     </div>
     
-    <div style="background-color: #faf5ff; border: 1px solid #e9d5ff; border-radius: 8px; padding: 14px 16px; margin: 24px 0 0 0;">
-      <p style="color: #6b21a8; font-size: 13px; line-height: 1.5; margin: 0;">
+    <div style="background-color: #f0fdfa; border: 1px solid #99f6e4; border-radius: 8px; padding: 14px 16px; margin: 24px 0 0 0;">
+      <p style="color: #115e59; font-size: 13px; line-height: 1.5; margin: 0;">
         ⏱️ <strong>Validade:</strong> Este código expira em <strong>10 minutos</strong>. Insira-o na tela de cadastro antes que expire.
       </p>
     </div>
@@ -42,8 +42,8 @@ export function verificationCodeEmailTemplate({
   `;
 
   return emailBaseLayout({
-    title: "Código de Verificação - ONGManager",
-    previewText: `Seu código de confirmação no ONGManager é ${code}`,
+    title: "Código de Verificação - SocialElo",
+    previewText: `Seu código de confirmação no SocialElo é ${code}`,
     content,
   });
 }

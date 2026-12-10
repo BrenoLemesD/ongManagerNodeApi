@@ -4,11 +4,11 @@ const options: swaggerJsdoc.Options = {
   definition: {
     openapi: "3.0.0",
     info: {
-      title: "ONGManager API Documentation",
+      title: "SocialElo API Documentation",
       version: "1.0.0",
-      description: "Documentação da API REST do sistema ONGManager construída em Node.js, Express, TypeScript, Prisma e Zod.",
+      description: "Documentação da API REST do sistema SocialElo construída em Node.js, Express, TypeScript, Prisma e Zod.",
       contact: {
-        name: "ONGManager Team",
+        name: "SocialElo Team",
       },
     },
     servers: [

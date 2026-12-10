@@ -33,7 +33,7 @@ export class EventService {
     });
 
     if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
+      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
     }
 
     return membership;
@@ -59,7 +59,7 @@ export class EventService {
         inviteToken,
         hasLandingPage: data.hasLandingPage ?? false,
         landingTemplate: data.landingTemplate ?? "modern",
-        primaryColor: data.primaryColor ?? "#7c3aed",
+        primaryColor: data.primaryColor ?? "#0F766E",
         bannerUrl: data.bannerUrl,
         ctaText: data.ctaText ?? "Garantir meu Ingresso",
         ongId,
@@ -436,7 +436,7 @@ export class EventService {
       inviteToken: event.inviteToken,
       hasLandingPage: event.hasLandingPage,
       landingTemplate: event.landingTemplate || "modern",
-      primaryColor: event.primaryColor || "#7c3aed",
+      primaryColor: event.primaryColor || "#0F766E",
       bannerUrl: event.bannerUrl,
       ctaText: event.ctaText || "Garantir meu Ingresso",
       ong: {

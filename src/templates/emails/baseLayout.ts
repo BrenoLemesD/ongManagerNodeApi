@@ -5,12 +5,12 @@ export interface EmailBaseLayoutProps {
 }
 
 /**
- * Layout base responsivo para todos os e-mails transacionais do ONGManager.
+ * Layout base responsivo para todos os e-mails transacionais do SocialElo.
  * Compatível com Gmail (Web e Mobile), Outlook, Apple Mail e clientes modernos.
  */
 export function emailBaseLayout({
   title,
-  previewText = "Notificação da plataforma ONGManager",
+  previewText = "Notificação da plataforma SocialElo",
   content,
 }: EmailBaseLayoutProps): string {
   return `
@@ -28,7 +28,7 @@ export function emailBaseLayout({
         }
       </style>
     </head>
-    <body style="margin: 0; padding: 0; background-color: #f4f4f5; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
+    <body style="margin: 0; padding: 0; background-color: #f4f4f5; font-family: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
       <div style="display: none; max-height: 0; overflow: hidden; opacity: 0;">
         ${previewText}
       </div>
@@ -38,9 +38,9 @@ export function emailBaseLayout({
             <table role="presentation" width="100%" class="email-card" style="max-width: 560px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); border: 1px solid #e4e4e7;">
               <!-- Topo / Banner com Gradiente e Logo -->
               <tr>
-                <td class="email-header" style="background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); padding: 36px 32px; text-align: center;">
-                  <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">ONGManager</h1>
-                  <p style="color: #e9d5ff; margin: 6px 0 0 0; font-size: 13px; font-weight: 500;">Gestão Inteligente para Organizações Sociais</p>
+                <td class="email-header" style="background-color: #0f766e; background: linear-gradient(135deg, #0f766e 0%, #0f3d3a 100%); border-bottom: 4px solid #f2734f; padding: 36px 32px; text-align: center;">
+                  <h1 style="color: #ffffff; margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px;">SocialElo</h1>
+                  <p style="color: #99f6e4; margin: 6px 0 0 0; font-size: 13px; font-weight: 500;">Gestão que fortalece quem transforma.</p>
                 </td>
               </tr>
               <!-- Conteúdo Específico -->
@@ -53,7 +53,7 @@ export function emailBaseLayout({
               <tr>
                 <td style="background-color: #fafafa; padding: 20px 32px; border-top: 1px solid #f4f4f5; text-align: center;">
                   <p style="color: #71717a; font-size: 12px; margin: 0 0 4px 0;">
-                    ONGManager &bull; Gestão Social &bull; São Paulo, Brasil
+                    SocialElo &bull; Gestão para o terceiro setor &bull; São Paulo, Brasil
                   </p>
                   <p style="color: #a1a1aa; font-size: 11px; margin: 0;">
                     Este é um e-mail transacional gerado automaticamente. Por favor, não responda.

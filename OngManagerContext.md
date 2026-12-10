@@ -1,12 +1,12 @@
-# 📘 Contexto do Projeto: ONGManager
+# 📘 Contexto do Projeto: SocialElo (antigo ONGManager)
 
-Documento oficial de contexto do projeto **ONGManager**, contemplando a visão geral do sistema, a arquitetura do novo backend em Node.js (`ongManagerNodeApi`), a estrutura do frontend em Next.js (`front`), a modelagem do banco de dados (Prisma/PostgreSQL), as regras de segurança e o catálogo de todos os endpoints RESTful.
+Documento oficial de contexto do projeto **SocialElo** (antigo ONGManager), contemplando a visão geral do sistema, a arquitetura do novo backend em Node.js (`ongManagerNodeApi`), a estrutura do frontend em Next.js (`front`), a modelagem do banco de dados (Prisma/PostgreSQL), as regras de segurança e o catálogo de todos os endpoints RESTful.
 
 ---
 
 ## 📌 1. Visão Geral da Aplicação
 
-O **ONGManager** é uma plataforma **multi-tenant por ONG**, desenvolvida como Trabalho de Conclusão de Curso (TCC), voltada para centralização e automação da gestão de Organizações Não Governamentais:
+O **SocialElo** é uma plataforma **multi-tenant por organização**, desenvolvida como Trabalho de Conclusão de Curso (TCC), voltada para centralização e automação da gestão de Organizações Não Governamentais:
 - **Gestão de Equipe e Voluntários**: Convites via link público, cadastros e controle de permissões em 3 níveis (`admin`, `finance_manager`, `member`).
 - **Quadro Kanban de Tarefas**: Gestão visual de atividades com prioridades, prazos, atribuição de responsáveis e histórico auditável de ações (`TaskHistory`).
 - **Saúde e Controle Financeiro**: Lançamentos monetários (receitas e despesas), filtros, resumos de saldos e exportação de relatórios em **CSV** e **PDF**.

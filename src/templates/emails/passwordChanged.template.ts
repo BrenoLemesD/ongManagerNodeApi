@@ -23,7 +23,7 @@ export function passwordChangedEmailTemplate({
     </h2>
 
     <p style="color: #3f3f46; font-size: 15px; line-height: 1.6; margin: 0 0 16px 0;">
-      Olá, <strong>${userName}</strong>! Confirmamos que a senha da sua conta no <strong>ONGManager</strong> foi atualizada com sucesso em <strong>${changedAt}</strong>.
+      Olá, <strong>${userName}</strong>! Confirmamos que a senha da sua conta no <strong>SocialElo</strong> foi atualizada com sucesso em <strong>${changedAt}</strong>.
     </p>
 
     <div style="background-color: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 18px; margin: 20px 0;">
@@ -51,8 +51,8 @@ export function passwordChangedEmailTemplate({
   `;
 
   return emailBaseLayout({
-    title: "Alerta de Segurança: Senha Alterada - ONGManager",
-    previewText: "A senha da sua conta no ONGManager foi alterada.",
+    title: "Alerta de Segurança: Senha Alterada - SocialElo",
+    previewText: "A senha da sua conta no SocialElo foi alterada.",
     content,
   });
 }

@@ -62,7 +62,7 @@ export async function sendMail({ to, subject, html }: SendMailOptions): Promise<
   try {
     const transporter = await getTransporter();
     const info = await transporter.sendMail({
-      from: env.SMTP_FROM || process.env.SMTP_FROM || '"ONGManager" <noreply@ongmanager.org>',
+      from: env.SMTP_FROM || process.env.SMTP_FROM || '"SocialElo" <noreply@socialelo.com.br>',
       to,
       subject,
       html,

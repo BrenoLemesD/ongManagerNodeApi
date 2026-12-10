@@ -74,7 +74,7 @@ export class AuthService {
     });
 
     await sendAuthMail(
-      { to: cleanEmail, subject: "Código de Verificação - ONGManager", html },
+      { to: cleanEmail, subject: "Código de Verificação - SocialElo", html },
       `Código de verificação para ${cleanEmail}: ${code}`,
     );
 
@@ -127,7 +127,7 @@ export class AuthService {
         data: {
           name: data.ongName,
           cnpj: data.ongCnpj || null,
-          description: `ONG criada por ${user.name}`,
+          description: `Organização criada por ${user.name}`,
         },
       });
 
@@ -291,7 +291,7 @@ export class AuthService {
 
         sendMailSafe({
           to: updatedUser.email,
-          subject: "[Segurança] Sua senha foi alterada no ONGManager",
+          subject: "[Segurança] Sua senha foi alterada no SocialElo",
           html,
         });
       } catch (err) {
@@ -331,7 +331,7 @@ export class AuthService {
     });
 
     await sendAuthMail(
-      { to: user.email, subject: "Recuperação de Senha - ONGManager", html: htmlContent },
+      { to: user.email, subject: "Recuperação de Senha - SocialElo", html: htmlContent },
       `Link de recuperação para ${user.email}: ${resetUrl}`,
     );
 
@@ -380,7 +380,7 @@ export class AuthService {
 
       sendMailSafe({
         to: resetToken.user.email,
-        subject: "[Segurança] Sua senha foi alterada no ONGManager",
+        subject: "[Segurança] Sua senha foi alterada no SocialElo",
         html,
       });
     } catch (err) {

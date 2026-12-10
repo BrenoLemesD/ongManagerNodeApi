@@ -36,18 +36,18 @@ export function taskAssignedEmailTemplate({
     </h2>
 
     <p style="color: #3f3f46; font-size: 15px; line-height: 1.6; margin: 0 0 16px 0;">
-      Olá, <strong>${userName}</strong>! Uma nova atividade foi designada para você na ONG <strong>${ongName}</strong> por <strong>${assignedByName}</strong>:
+      Olá, <strong>${userName}</strong>! Uma nova atividade foi designada para você na organização <strong>${ongName}</strong> por <strong>${assignedByName}</strong>:
     </p>
 
     <!-- Card da Tarefa -->
-    <div style="background: linear-gradient(135deg, #faf5ff 0%, #f3e8ff 100%); border: 1px solid #d8b4fe; border-radius: 12px; padding: 20px; margin: 20px 0;">
-      <h3 style="color: #581c87; margin: 0 0 12px 0; font-size: 18px; font-weight: 700;">
+    <div style="background: linear-gradient(135deg, #f0fdfa 0%, #ccfbf1 100%); border: 1px solid #5eead4; border-radius: 12px; padding: 20px; margin: 20px 0;">
+      <h3 style="color: #134e4a; margin: 0 0 12px 0; font-size: 18px; font-weight: 700;">
         ${taskTitle}
       </h3>
 
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 14px; line-height: 1.6;">
         <tr>
-          <td style="padding-bottom: 8px; color: #7e22ce; width: 120px; font-weight: 600;">Prioridade:</td>
+          <td style="padding-bottom: 8px; color: #0f766e; width: 120px; font-weight: 600;">Prioridade:</td>
           <td style="padding-bottom: 8px;">
             <span style="display: inline-block; padding: 2px 10px; border-radius: 9999px; font-size: 12px; font-weight: 700; color: ${priorityBadge.color}; background-color: ${priorityBadge.bg}; border: 1px solid ${priorityBadge.color}30;">
               ${priorityBadge.text}
@@ -55,8 +55,8 @@ export function taskAssignedEmailTemplate({
           </td>
         </tr>
         <tr>
-          <td style="padding-bottom: 8px; color: #7e22ce; font-weight: 600;">Prazo Limite:</td>
-          <td style="padding-bottom: 8px; color: #1e1b4b; font-weight: 600;">
+          <td style="padding-bottom: 8px; color: #0f766e; font-weight: 600;">Prazo Limite:</td>
+          <td style="padding-bottom: 8px; color: #0f3d3a; font-weight: 600;">
             ${deadline ? `📅 ${deadline}` : "Sem prazo definido"}
           </td>
         </tr>
@@ -64,8 +64,8 @@ export function taskAssignedEmailTemplate({
           taskDescription
             ? `
         <tr>
-          <td style="vertical-align: top; padding-top: 4px; color: #7e22ce; font-weight: 600;">Descrição:</td>
-          <td style="vertical-align: top; padding-top: 4px; color: #3b0764; font-size: 13.5px;">
+          <td style="vertical-align: top; padding-top: 4px; color: #0f766e; font-weight: 600;">Descrição:</td>
+          <td style="vertical-align: top; padding-top: 4px; color: #0f3d3a; font-size: 13.5px;">
             ${taskDescription}
           </td>
         </tr>
@@ -76,7 +76,7 @@ export function taskAssignedEmailTemplate({
     </div>
 
     <div style="text-align: center; margin: 28px 0 16px 0;">
-      <a href="${boardUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 13px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);">
+      <a href="${boardUrl}" style="background-color: #0f766e; color: #ffffff; padding: 13px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.35);">
         Acessar Tarefa no Kanban
       </a>
     </div>
@@ -87,8 +87,8 @@ export function taskAssignedEmailTemplate({
   `;
 
   return emailBaseLayout({
-    title: `Nova Tarefa: ${taskTitle} - ONGManager`,
-    previewText: `Você recebeu uma nova tarefa na ONG ${ongName}: "${taskTitle}"`,
+    title: `Nova Tarefa: ${taskTitle} - SocialElo`,
+    previewText: `Você recebeu uma nova tarefa na organização ${ongName}: "${taskTitle}"`,
     content,
   });
 }

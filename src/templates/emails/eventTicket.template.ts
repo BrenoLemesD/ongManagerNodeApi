@@ -35,10 +35,10 @@ export function eventTicketEmailTemplate({
     </p>
 
     <!-- Ticket Pass Digital -->
-    <div style="background-color: #ffffff; border: 2px dashed #7c3aed; border-radius: 16px; padding: 24px; margin: 24px 0; box-shadow: 0 4px 16px rgba(124, 58, 237, 0.08);">
+    <div style="background-color: #ffffff; border: 2px dashed #0f766e; border-radius: 16px; padding: 24px; margin: 24px 0; box-shadow: 0 4px 16px rgba(15, 118, 110, 0.08);">
       <div style="text-align: center; border-bottom: 1px solid #f1f5f9; padding-bottom: 16px; margin-bottom: 16px;">
         <span style="color: #64748b; font-size: 11px; text-transform: uppercase; font-weight: 700; letter-spacing: 1px;">Código do Ingresso (Ticket Pass)</span>
-        <div style="font-family: 'Courier New', Courier, monospace; font-size: 24px; font-weight: 800; color: #6d28d9; letter-spacing: 2px; margin-top: 6px;">
+        <div style="font-family: 'Courier New', Courier, monospace; font-size: 24px; font-weight: 800; color: #115e59; letter-spacing: 2px; margin-top: 6px;">
           ${ticketCode}
         </div>
       </div>
@@ -63,7 +63,7 @@ export function eventTicketEmailTemplate({
       eventUrl
         ? `
     <div style="text-align: center; margin: 24px 0 16px 0;">
-      <a href="${eventUrl}" style="background-color: #7c3aed; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
+      <a href="${eventUrl}" style="background-color: #0f766e; color: #ffffff; padding: 12px 30px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 14px; display: inline-block;">
         Ver Detalhes do Evento
       </a>
     </div>
@@ -79,7 +79,7 @@ export function eventTicketEmailTemplate({
   `;
 
   return emailBaseLayout({
-    title: `Ingresso Confirmado: ${eventTitle} - ONGManager`,
+    title: `Ingresso Confirmado: ${eventTitle} - SocialElo`,
     previewText: `Seu ingresso para "${eventTitle}" está confirmado! Código: ${ticketCode}`,
     content,
   });

@@ -30,8 +30,8 @@ export class KanbanService {
         timeStyle: "short",
       });
 
-      const ongName = ong?.name || "Sua ONG";
-      const completedByName = actor?.name || "Membro da ONG";
+      const ongName = ong?.name || "Sua organização";
+      const completedByName = actor?.name || "Membro da organização";
       const completedByEmail = actor?.email || "";
       const boardUrl = `${env.FRONTEND_URL || "http://localhost:5173"}/kanban`;
 
@@ -80,7 +80,7 @@ export class KanbanService {
         ? new Date(task.deadline).toLocaleDateString("pt-BR")
         : null;
 
-      const ongName = ong?.name || "Sua ONG";
+      const ongName = ong?.name || "Sua organização";
       const boardUrl = `${env.FRONTEND_URL || "http://localhost:5173"}/kanban`;
 
       const html = taskAssignedEmailTemplate({
@@ -115,7 +115,7 @@ export class KanbanService {
     });
 
     if (!membership || !membership.active) {
-      throw new AppError("Acesso negado. Você não pertence a esta ONG.", 403);
+      throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
     }
 
     return membership;
@@ -141,7 +141,7 @@ export class KanbanService {
       });
 
       if (!membership || !membership.active) {
-        throw new AppError("O usuário atribuído não pertence a esta ONG.", 400);
+        throw new AppError("O usuário atribuído não pertence a esta organização.", 400);
       }
 
       return userDirect.id;
@@ -155,7 +155,7 @@ export class KanbanService {
       return userOng.userId;
     }
 
-    throw new AppError("Usuário responsável não encontrado na ONG.", 404);
+    throw new AppError("Usuário responsável não encontrado na organização.", 404);
   }
 
   async createTask(userId: string, ongId: string, data: CreateTaskInput) {
@@ -296,7 +296,7 @@ export class KanbanService {
       this.notifyUserTaskAssigned(ongId, updatedTask, userId);
     }
 
-    // Se mudou o status para concluído, avisa todos os admins da ONG
+    // Se mudou o status para concluído, avisa todos os admins da organização
     if (updatedTask.status === "concluido" && existingTask.status !== "concluido") {
       this.notifyAdminsTaskCompleted(ongId, updatedTask, userId);
     }
@@ -350,7 +350,7 @@ export class KanbanService {
       },
     });
 
-    // Se mudou o status para concluído, avisa todos os admins da ONG
+    // Se mudou o status para concluído, avisa todos os admins da organização
     if (data.status === "concluido" && existingTask.status !== "concluido") {
       this.notifyAdminsTaskCompleted(ongId, updatedTask, userId);
     }

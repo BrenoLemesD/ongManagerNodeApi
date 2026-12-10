@@ -5,7 +5,7 @@ const PORT = Number(env.PORT) || 3333;
 
 app.listen(PORT, () => {
   console.log(`==================================================`);
-  console.log(`🚀 ONGManager Express API rodando na porta ${PORT}`);
+  console.log(`🚀 SocialElo Express API rodando na porta ${PORT}`);
   console.log(`📚 Documentação Swagger disponível em: http://localhost:${PORT}/api-docs`);
   console.log(`==================================================`);
 });
