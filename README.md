@@ -88,7 +88,7 @@ A documentação interativa da API (OpenAPI 3.0) é gerada automaticamente e pod
 
 ### Pré-requisitos
 - **Node.js** (v18 ou superior)
-- **PostgreSQL** em execução
+- **PostgreSQL** em execução (ou **Docker**: `docker compose up -d` sobe o Postgres na porta 5434 usando as variáveis `POSTGRES_*` do `.env`)
 
 ### 1. Clonar o Repositório e Instalar Dependências
 ```bash
@@ -98,7 +98,7 @@ npm install
 ```
 
 ### 2. Configurar Variáveis de Ambiente (`.env`)
-Crie um arquivo `.env` na raiz do projeto com as seguintes variáveis:
+Copie o `.env.example` para `.env` e preencha (o exemplo já aponta para o Postgres do Docker). Variáveis principais:
 ```env
 PORT=3000
 DATABASE_URL="postgresql://usuario:senha@localhost:5432/ongmanager?schema=public"

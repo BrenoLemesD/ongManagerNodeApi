@@ -1,0 +1,26 @@
+# Banco de dados local para desenvolvimento.
+# Uso: docker compose up -d   (as credenciais vêm do .env, veja .env.example)
+name: socialelo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: socialelo-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+    ports:
+      # 5434 no host para não conflitar com outro Postgres instalado na 5432
+      - "5434:5432"
+    volumes:
+      - socialelo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  socialelo-pgdata:
