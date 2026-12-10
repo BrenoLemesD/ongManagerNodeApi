@@ -80,7 +80,7 @@ src/
 
 A documentação interativa da API (OpenAPI 3.0) é gerada automaticamente e pode ser acessada após iniciar o servidor no navegador:
 
-👉 **`http://localhost:3000/api-docs`**
+👉 **`http://localhost:3333/api-docs`**
 
 ---
 
@@ -100,7 +100,7 @@ npm install
 ### 2. Configurar Variáveis de Ambiente (`.env`)
 Copie o `.env.example` para `.env` e preencha (o exemplo já aponta para o Postgres do Docker). Variáveis principais:
 ```env
-PORT=3000
+PORT=3333
 DATABASE_URL="postgresql://usuario:senha@localhost:5432/ongmanager?schema=public"
 JWT_SECRET="sua_chave_secreta_jwt_aqui"
 FRONTEND_URL="http://localhost:5173"
@@ -125,7 +125,7 @@ npx prisma db push
 ```bash
 npm run dev
 ```
-O servidor estará rodando em **`http://localhost:3000`**.
+O servidor estará rodando em **`http://localhost:3333`**.
 
 ---
 

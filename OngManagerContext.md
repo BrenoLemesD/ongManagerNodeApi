@@ -27,8 +27,8 @@ O **ONGManager** é uma plataforma **multi-tenant por ONG**, desenvolvida como T
   - **Rate Limiting (`express-rate-limit`)**: Limitador global (100 req/15min) e limitador estrito de login/recuperação de senha (10 req/15min).
 - **Envio de E-mail:** `nodemailer` integrado ao **Ethereal Email** (geração automática de preview visual no console para testes 100% gratuitos) com suporte a provedores SMTP no `.env`.
 - **Geração de Arquivos:** `pdfkit` (para exportação de relatórios em PDF) e geração nativa de CSV.
-- **Documentação:** Swagger / OpenAPI 3.0 (`http://localhost:3000/api-docs`).
-- **Porta de Execução:** `3000` (`http://localhost:3000`).
+- **Documentação:** Swagger / OpenAPI 3.0 (`http://localhost:3333/api-docs`).
+- **Porta de Execução:** `3333` (`http://localhost:3333`).
 
 ### **Frontend (`front`)**
 - **Framework:** Next.js 15 (App Router)
@@ -126,7 +126,7 @@ O **ONGManager** é uma plataforma **multi-tenant por ONG**, desenvolvida como T
    cd ongManagerNodeApi
    npm run dev
    ```
-   *Roda na porta `3000`. Swagger UI interativo acessível em `http://localhost:3000/api-docs`.*
+   *Roda na porta `3333`. Swagger UI interativo acessível em `http://localhost:3333/api-docs`.*
 
 2. **Frontend Next.js (`front`)**:
    ```bash
