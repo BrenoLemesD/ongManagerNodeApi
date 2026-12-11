@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { text } from "./validators.js";
 
 // Senha forte: mínimo 8 caracteres, com maiúscula, minúscula, número e caractere especial
 export const strongPassword = z
@@ -10,33 +11,40 @@ export const strongPassword = z
   .regex(/\d/, "A senha deve conter ao menos um número")
   .regex(/[^A-Za-z0-9]/, "A senha deve conter ao menos um caractere especial");
 
+/** Senha digitada para conferir (login, senha atual): só limita o tamanho. */
+const passwordInput = z.string().min(1, "Senha é obrigatória").max(100, "Senha inválida");
+
 /** E-mail sem espaços e em minúsculas, como fica gravado no banco. */
-export const emailField = z.string().trim().toLowerCase().email("E-mail inválido");
+export const emailField = z.string().trim().toLowerCase().max(254, "E-mail muito longo").email("E-mail inválido");
+
+export const personName = text(100).min(2, "Nome deve ter no mínimo 2 caracteres");
+export const phoneField = text(20);
+export const cnpjField = text(18);
 
 export const sendVerificationCodeSchema = z.object({
   email: emailField,
-  ongName: z.string().optional(),
+  ongName: text(120).optional(),
 });
 
 export const registerSchema = z.object({
-  name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres"),
+  name: personName,
   email: emailField,
   password: strongPassword,
-  ongName: z.string().optional(),
-  ongCnpj: z.string().optional(),
-  code: z.string().length(6, "O código de verificação deve ter 6 dígitos"),
+  ongName: text(120).optional(),
+  ongCnpj: cnpjField.optional(),
+  code: z.string().trim().regex(/^\d{6}$/, "O código de verificação deve ter 6 dígitos"),
 });
 
 export const loginSchema = z.object({
   email: emailField,
-  password: z.string().min(1, "Senha é obrigatória"),
+  password: passwordInput,
 });
 
 export const updateProfileSchema = z.object({
-  name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres").optional(),
+  name: personName.optional(),
   email: emailField.optional(),
-  phone: z.string().optional().nullable(),
-  oldPassword: z.string().optional(),
+  phone: phoneField.optional().nullable(),
+  oldPassword: passwordInput.optional(),
   newPassword: strongPassword.optional(),
 });
 
@@ -45,7 +53,7 @@ export const forgotPasswordSchema = z.object({
 });
 
 export const resetPasswordSchema = z.object({
-  token: z.string().min(1, "Token de recuperação é obrigatório"),
+  token: z.string().trim().min(1, "Token de recuperação é obrigatório").max(128, "Token inválido"),
   newPassword: strongPassword,
 });
 

@@ -135,40 +135,46 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
-    const user = await prisma.user.create({
-      data: {
-        name: data.name,
-        email: cleanEmail,
-        password: hashedPassword,
-      },
-    });
-
-    if (data.ongName && data.ongName.trim() !== "") {
-      const ong = await prisma.ong.create({
+    // Conta, organização, vínculo e categorias entram juntos: se algo falhar no meio,
+    // nada fica gravado (antes sobrava a conta sem organização e o e-mail ficava "em uso").
+    const user = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
         data: {
-          name: data.ongName,
-          cnpj: data.ongCnpj || null,
-          description: `Organização criada por ${user.name}`,
+          name: data.name,
+          email: cleanEmail,
+          password: hashedPassword,
         },
       });
 
-      // Quem cadastra a organização é o gestor dela
-      await prisma.userOng.create({
-        data: {
-          userId: user.id,
-          ongId: ong.id,
-          role: "gestor",
+      if (data.ongName && data.ongName.trim() !== "") {
+        const ong = await tx.ong.create({
+          data: {
+            name: data.ongName,
+            cnpj: data.ongCnpj || null,
+            description: `Organização criada por ${user.name}`,
+          },
+        });
+
+        // Quem cadastra a organização é o gestor dela
+        await tx.userOng.create({
+          data: {
+            userId: user.id,
+            ongId: ong.id,
+            role: "gestor",
+          },
+        });
+        await createDefaultCategories(tx, ong.id);
+      }
+
+      // Limpa os códigos de verificação após uso com sucesso
+      await tx.emailVerificationCode.deleteMany({
+        where: {
+          email: cleanEmail,
+          type: "register_ong",
         },
       });
-      await createDefaultCategories(prisma, ong.id);
-    }
 
-    // Limpa os códigos de verificação após uso com sucesso
-    await prisma.emailVerificationCode.deleteMany({
-      where: {
-        email: cleanEmail,
-        type: "register_ong",
-      },
+      return user;
     });
 
     return {

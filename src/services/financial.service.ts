@@ -5,6 +5,18 @@ import { AppError } from "../middlewares/error.middleware.js";
 import { getOngAccess, requireFinance, requireMembership } from "./access.service.js";
 import { resolveCategory } from "./financialCategory.service.js";
 
+/**
+ * Célula de CSV segura para abrir no Excel.
+ *
+ * Texto que começa com = + - @ (ou tab/CR) é lido como fórmula: uma descrição como
+ * =HYPERLINK(...) virava link ou comando na planilha de quem exportou. O apóstrofo
+ * na frente faz o Excel tratar como texto. Aspas e vírgulas ficam entre aspas.
+ */
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export class FinancialService {
   async createTransaction(userId: string, ongId: string, data: CreateFinancialInput) {
     const access = await getOngAccess(userId, ongId);
@@ -235,12 +247,12 @@ export class FinancialService {
         t.date.toISOString().split("T")[0],
         t.type,
         Number(t.amount).toFixed(2),
-        `"${t.description.replace(/"/g, '""')}"`,
+        t.description,
         t.category,
         t.status,
       ]);
 
-      const csvString = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+      const csvString = [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
       return {
         buffer: Buffer.from(csvString, "utf-8"),
         contentType: "text/csv; charset=utf-8",

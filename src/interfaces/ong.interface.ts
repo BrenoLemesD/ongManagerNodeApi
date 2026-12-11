@@ -1,20 +1,23 @@
 import { z } from "zod";
-import { strongPassword, emailField } from "./auth.interface.js";
+import { strongPassword, emailField, personName, cnpjField } from "./auth.interface.js";
+import { text } from "./validators.js";
+
+const ongName = text(120).min(3, "Nome da organização deve ter no mínimo 3 caracteres");
 
 export const createOngSchema = z.object({
-  name: z.string().min(3, "Nome da organização deve ter no mínimo 3 caracteres"),
-  cnpj: z.string().optional(),
-  description: z.string().optional(),
+  name: ongName,
+  cnpj: cnpjField.optional(),
+  description: text(1000).optional(),
 });
 
 export const updateOngSchema = z.object({
-  name: z.string().min(3, "Nome da organização deve ter no mínimo 3 caracteres").optional(),
-  cnpj: z.string().optional(),
-  description: z.string().optional(),
+  name: ongName.optional(),
+  cnpj: cnpjField.optional(),
+  description: text(1000).optional(),
 });
 
 export const createVolunteerSchema = z.object({
-  name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres"),
+  name: personName,
   email: emailField,
   password: strongPassword,
 });

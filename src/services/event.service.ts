@@ -413,6 +413,10 @@ export class EventService {
 
   async registerPublicGuest(inviteToken: string, data: RegisterGuestInput) {
     const result = await prisma.$transaction(async (tx) => {
+      // Trava a linha do evento até o fim da transação: duas inscrições ao mesmo tempo
+      // não leem a mesma contagem e não passam do limite de ingressos.
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE "inviteToken" = ${inviteToken} FOR UPDATE`;
+
       const event = await tx.event.findUnique({
         where: { inviteToken },
         include: {
@@ -439,10 +443,23 @@ export class EventService {
         },
       });
 
+      if (existingRegistration && existingRegistration.status !== "cancelado") {
+        throw new AppError("Este endereço de e-mail já está cadastrado para este evento.", 400);
+      }
+
+      // Vale também para quem cancelou e volta: antes a reinscrição pulava esta conferência
+      const activeCount = await tx.eventGuest.count({
+        where: {
+          eventId: event.id,
+          status: { not: "cancelado" },
+        },
+      });
+
+      if (activeCount >= event.maxTickets) {
+        throw new AppError("Ingressos esgotados! Todas as vagas já foram preenchidas.", 400);
+      }
+
       if (existingRegistration) {
-        if (existingRegistration.status !== "cancelado") {
-          throw new AppError("Este endereço de e-mail já está cadastrado para este evento.", 400);
-        }
         const updated = await tx.eventGuest.update({
           where: { id: existingRegistration.id },
           data: {
@@ -464,19 +481,8 @@ export class EventService {
         };
       }
 
-      const activeCount = await tx.eventGuest.count({
-        where: {
-          eventId: event.id,
-          status: { not: "cancelado" },
-        },
-      });
-
-      if (activeCount >= event.maxTickets) {
-        throw new AppError("Ingressos esgotados! Todas as vagas já foram preenchidas.", 400);
-      }
-
       const randomSuffix = crypto.randomBytes(3).toString("hex").toUpperCase();
-      const ticketCode = `EVT-${randomSuffix}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const ticketCode = `EVT-${randomSuffix}-${crypto.randomInt(1000, 10000)}`;
 
       const guest = await tx.eventGuest.create({
         data: {

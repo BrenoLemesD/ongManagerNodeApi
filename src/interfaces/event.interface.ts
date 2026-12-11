@@ -1,36 +1,51 @@
 import { z } from "zod";
+import { text, dateField, optionalDateField } from "./validators.js";
+import { emailField, personName, phoneField } from "./auth.interface.js";
+
+const eventTitle = text(150).min(1, "Título é obrigatório");
+const maxTickets = z.coerce
+  .number()
+  .int()
+  .min(1, "A quantidade de ingressos deve ser de no mínimo 1")
+  .max(100000, "Quantidade de ingressos muito alta");
+/** A cor entra no CSS da página pública: só aceita #RRGGBB. */
+const primaryColor = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida (use o formato #RRGGBB)");
+/** Só links http(s): a imagem aparece na página pública do evento. */
+const bannerUrl = text(500)
+  .url("Link da imagem inválido")
+  .refine((value) => /^https?:\/\//i.test(value), "O link da imagem deve começar com http:// ou https://");
 
 export const createEventSchema = z.object({
-  title: z.string().min(1, "Título é obrigatório"),
-  description: z.string().min(1, "Descrição do evento é obrigatória"),
-  date: z.string().min(1, "Data e horário do evento são obrigatórios"),
-  location: z.string().optional(),
-  maxTickets: z.coerce.number().int().min(1, "A quantidade de ingressos deve ser de no mínimo 1"),
+  title: eventTitle,
+  description: text(5000).min(1, "Descrição do evento é obrigatória"),
+  date: dateField,
+  location: text(200).optional(),
+  maxTickets,
   hasLandingPage: z.boolean().optional().default(false),
   landingTemplate: z.enum(["modern", "warm", "minimal"]).optional().default("modern"),
-  primaryColor: z.string().optional().default("#0F766E"),
-  bannerUrl: z.string().optional(),
-  ctaText: z.string().optional().default("Garantir meu Ingresso"),
+  primaryColor: primaryColor.optional().default("#0F766E"),
+  bannerUrl: bannerUrl.optional(),
+  ctaText: text(60).optional().default("Garantir meu Ingresso"),
 });
 
 export const updateEventSchema = z.object({
-  title: z.string().min(1, "Título não pode ser vazio").optional(),
-  description: z.string().optional(),
-  date: z.string().optional(),
-  location: z.string().optional(),
-  maxTickets: z.coerce.number().int().min(1, "A quantidade de ingressos deve ser de no mínimo 1").optional(),
+  title: eventTitle.optional(),
+  description: text(5000).optional(),
+  date: optionalDateField.optional(),
+  location: text(200).optional(),
+  maxTickets: maxTickets.optional(),
   status: z.enum(["ativo", "encerrado", "cancelado"]).optional(),
   hasLandingPage: z.boolean().optional(),
   landingTemplate: z.enum(["modern", "warm", "minimal"]).optional(),
-  primaryColor: z.string().optional(),
-  bannerUrl: z.string().optional(),
-  ctaText: z.string().optional(),
+  primaryColor: primaryColor.optional(),
+  bannerUrl: bannerUrl.optional(),
+  ctaText: text(60).optional(),
 });
 
 export const registerGuestSchema = z.object({
-  name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres"),
-  email: z.string().email("E-mail inválido"),
-  phone: z.string().optional(),
+  name: personName,
+  email: emailField,
+  phone: phoneField.optional(),
 });
 
 export const updateGuestStatusSchema = z.object({

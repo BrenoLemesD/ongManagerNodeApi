@@ -1,20 +1,23 @@
 import { z } from "zod";
+import { text, idField, optionalDateField } from "./validators.js";
+
+const taskTitle = text(150).min(1, "Título é obrigatório");
 
 export const createTaskSchema = z.object({
-  title: z.string().min(1, "Título é obrigatório"),
-  description: z.string().optional(),
+  title: taskTitle,
+  description: text(2000).optional(),
   priority: z.enum(["baixa", "media", "alta", "urgente"]).default("media"),
-  deadline: z.string().nullable().optional(),
-  assignedToId: z.string().nullable().optional(),
+  deadline: optionalDateField.nullable().optional(),
+  assignedToId: idField.nullable().optional(),
 });
 
 export const updateTaskSchema = z.object({
-  title: z.string().optional(),
-  description: z.string().optional(),
+  title: taskTitle.optional(),
+  description: text(2000).optional(),
   priority: z.enum(["baixa", "media", "alta", "urgente"]).optional(),
   status: z.enum(["a_fazer", "em_andamento", "aguardando_aprovacao", "concluido"]).optional(),
-  deadline: z.string().nullable().optional(),
-  assignedToId: z.string().nullable().optional(),
+  deadline: optionalDateField.nullable().optional(),
+  assignedToId: idField.nullable().optional(),
 });
 
 export const updateTaskStatusSchema = z.object({

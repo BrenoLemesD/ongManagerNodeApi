@@ -1,40 +1,48 @@
 import { z } from "zod";
+import { text, idField, dateField, optionalDateField } from "./validators.js";
+
+/** Valor em reais: número positivo e finito ("abc" virava NaN e ia para o banco). */
+const amount = z
+  .union([z.number(), z.string()])
+  .transform((val) => Number(val))
+  .refine((val) => Number.isFinite(val) && val > 0 && val < 1e10, "Valor inválido");
 
 export const createFinancialSchema = z.object({
   type: z.enum(["receita", "despesa"]),
-  amount: z.union([z.number(), z.string()]).transform((val) => Number(val)),
-  description: z.string().min(1, "Descrição é obrigatória"),
-  categoryId: z.string().min(1, "Categoria é obrigatória"),
-  date: z.string().min(1, "Data é obrigatória"),
+  amount,
+  description: text(200).min(1, "Descrição é obrigatória"),
+  categoryId: idField,
+  date: dateField,
   status: z.enum(["pendente", "confirmado"]).default("confirmado"),
-  notes: z.string().optional(),
+  notes: text(1000).optional(),
 });
 
 export const updateFinancialSchema = z.object({
   type: z.enum(["receita", "despesa"]).optional(),
-  amount: z.union([z.number(), z.string()]).transform((val) => Number(val)).optional(),
-  description: z.string().optional(),
-  categoryId: z.string().min(1).optional(),
-  date: z.string().optional(),
+  amount: amount.optional(),
+  description: text(200).optional(),
+  categoryId: idField.optional(),
+  date: dateField.optional(),
   status: z.enum(["pendente", "confirmado"]).optional(),
-  notes: z.string().optional(),
+  notes: text(1000).optional(),
 });
 
+/** Paginação: take entre 1 e 100 (antes aceitava NaN ou 1 milhão de linhas). */
 export const listFinancialQuerySchema = z.object({
-  skip: z.string().optional().transform((val) => (val ? Number(val) : 0)),
-  take: z.string().optional().transform((val) => (val ? Number(val) : 10)),
+  skip: z.coerce.number().int().min(0, "skip inválido").default(0),
+  take: z.coerce.number().int().min(1, "take inválido").max(100, "take deve ser no máximo 100").default(10),
   type: z.enum(["receita", "despesa"]).optional(),
-  categoryId: z.string().optional(),
+  categoryId: idField.optional(),
   status: z.enum(["pendente", "confirmado"]).optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDate: optionalDateField.optional(),
+  endDate: optionalDateField.optional(),
   orderBy: z.enum(["date", "amount", "createdAt"]).optional().default("date"),
   orderDir: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
 export const summaryFinancialQuerySchema = z.object({
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  startDate: optionalDateField.optional(),
+  endDate: optionalDateField.optional(),
 });
 
 export const createCategorySchema = z.object({
