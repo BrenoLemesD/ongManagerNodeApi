@@ -207,6 +207,7 @@ model EmailVerificationCode {
   code      String
   type      String   @default("register_ong")
   expiresAt DateTime
+  attempts  Int      @default(0)
   createdAt DateTime @default(now())
 
   @@index([email, type])

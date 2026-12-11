@@ -205,24 +205,8 @@ router.post("/invites/:token/join", ongController.acceptInvite);
  *     responses:
  *       200:
  *         description: Membros cadastrados.
- *   post:
- *     summary: Adicionar membro existente a uma ONG (Admin)
- *     tags: [ONGs / Voluntários]
- *     security:
- *       - cookieAuth: []
- *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: id
- *         required: true
- *         schema:
- *           type: string
- *     responses:
- *       201:
- *         description: Membro vinculado.
  */
 router.get("/:id/members", ongController.getOngMembers);
-router.post("/:id/members", ongController.addMember);
 
 /**
  * @openapi

@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import jwt, { SignOptions } from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import { env } from "../config/env.js";
 import { sendMailSafe, SendMailOptions } from "../config/mail.js";
@@ -9,6 +8,7 @@ import { verificationCodeEmailTemplate } from "../templates/emails/verificationC
 import { passwordChangedEmailTemplate } from "../templates/emails/passwordChanged.template.js";
 import { RegisterInput, LoginInput, UpdateProfileInput, ForgotPasswordInput, ResetPasswordInput, AuthResponse, SendVerificationCodeInput } from "../interfaces/auth.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
+import { signSessionToken } from "../middlewares/auth.middleware.js";
 import { createDefaultCategories } from "./financialCategory.service.js";
 
 /**
@@ -25,6 +25,15 @@ function sendAuthMail(options: SendMailOptions, devLogMessage: string): void {
     console.log(`[AUTH][DEV] ${devLogMessage}`);
   }
   void sendMailSafe(options);
+}
+
+/** Tentativas por código de verificação: 6 dígitos não resistem a tentativas ilimitadas. */
+const MAX_CODE_ATTEMPTS = 5;
+
+function sameCode(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
 }
 
 export class AuthService {
@@ -49,7 +58,7 @@ export class AuthService {
       throw new AppError("Aguarde 60 segundos para solicitar um novo código.", 429);
     }
 
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutos
 
     await prisma.emailVerificationCode.deleteMany({
@@ -96,11 +105,7 @@ export class AuthService {
     }
 
     const verification = await prisma.emailVerificationCode.findFirst({
-      where: {
-        email: cleanEmail,
-        code: data.code.trim(),
-        type: "register_ong",
-      },
+      where: { email: cleanEmail, type: "register_ong" },
       orderBy: { createdAt: "desc" },
     });
 
@@ -110,6 +115,22 @@ export class AuthService {
 
     if (verification.expiresAt < new Date()) {
       throw new AppError("Código de verificação expirado. Por favor, solicite um novo código.", 400);
+    }
+
+    // Conta a tentativa antes de comparar, num único UPDATE: requisições em paralelo
+    // não passam do limite. Esgotado, o código é apagado e é preciso pedir outro.
+    const { count } = await prisma.emailVerificationCode.updateMany({
+      where: { id: verification.id, attempts: { lt: MAX_CODE_ATTEMPTS } },
+      data: { attempts: { increment: 1 } },
+    });
+
+    if (count === 0) {
+      await prisma.emailVerificationCode.deleteMany({ where: { id: verification.id } });
+      throw new AppError("Muitas tentativas com o código errado. Solicite um novo código.", 400);
+    }
+
+    if (!sameCode(verification.code, data.code.trim())) {
+      throw new AppError("Código de verificação inválido", 400);
     }
 
     const hashedPassword = await bcrypt.hash(data.password, 10);
@@ -150,13 +171,6 @@ export class AuthService {
       },
     });
 
-    const options: SignOptions = { expiresIn: "7d" };
-    const token = jwt.sign(
-      { sub: user.id, email: user.email, role: user.role },
-      env.JWT_SECRET,
-      options
-    );
-
     return {
       user: {
         id: user.id,
@@ -164,7 +178,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
       },
-      token,
+      token: signSessionToken(user),
     };
   }
 
@@ -183,13 +197,6 @@ export class AuthService {
       throw new AppError("Credenciais inválidas", 401);
     }
 
-    const options: SignOptions = { expiresIn: "7d" };
-    const token = jwt.sign(
-      { sub: user.id, email: user.email, role: user.role },
-      env.JWT_SECRET,
-      options
-    );
-
     return {
       user: {
         id: user.id,
@@ -197,7 +204,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
       },
-      token,
+      token: signSessionToken(user),
     };
   }
 
@@ -240,7 +247,22 @@ export class AuthService {
       updateData.phone = data.phone;
     }
 
-    if (data.email && data.email !== user.email) {
+    const emailChanged = !!data.email && data.email !== user.email;
+
+    // Trocar e-mail ou senha pede a senha atual. Sem isso, quem pegasse uma sessão
+    // aberta trocava o e-mail, usava o "esqueci a senha" e ficava com a conta.
+    if (emailChanged || data.newPassword) {
+      if (!data.oldPassword) {
+        throw new AppError("Informe a senha atual para alterar o e-mail ou a senha", 400);
+      }
+
+      const passwordMatch = await bcrypt.compare(data.oldPassword, user.password);
+      if (!passwordMatch) {
+        throw new AppError("Senha atual incorreta", 400);
+      }
+    }
+
+    if (emailChanged) {
       const existingUser = await prisma.user.findUnique({
         where: { email: data.email },
       });
@@ -251,19 +273,10 @@ export class AuthService {
     }
 
     if (data.newPassword) {
-      if (!data.oldPassword) {
-        throw new AppError("Informe a senha atual para alterar a senha", 400);
-      }
-
-      const passwordMatch = await bcrypt.compare(data.oldPassword, user.password);
-      if (!passwordMatch) {
-        throw new AppError("Senha atual incorreta", 400);
-      }
-
       updateData.password = await bcrypt.hash(data.newPassword, 10);
     }
 
-    const updatedUser = await prisma.user.update({
+    const { password: newPasswordHash, ...updatedUser } = await prisma.user.update({
       where: { id: userId },
       data: updateData,
       select: {
@@ -273,6 +286,7 @@ export class AuthService {
         phone: true,
         role: true,
         updatedAt: true,
+        password: true,
       },
     });
 
@@ -301,7 +315,10 @@ export class AuthService {
       }
     }
 
-    return updatedUser;
+    // A senha nova invalida os tokens anteriores (inclusive o desta sessão): devolve um novo.
+    const token = data.newPassword ? signSessionToken({ id: userId, password: newPasswordHash }) : undefined;
+
+    return { user: updatedUser, token };
   }
 
   async forgotPassword(data: ForgotPasswordInput) {
@@ -362,8 +379,9 @@ export class AuthService {
       data: { password: hashedPassword },
     });
 
-    await prisma.passwordResetToken.delete({
-      where: { id: resetToken.id },
+    // Os outros links de recuperação pedidos antes também deixam de valer
+    await prisma.passwordResetToken.deleteMany({
+      where: { userId: resetToken.userId },
     });
 
     try {

@@ -5,7 +5,7 @@ import { env } from "../config/env.js";
 import { sendMailSafe } from "../config/mail.js";
 import { volunteerWelcomeEmailTemplate } from "../templates/emails/volunteerWelcome.template.js";
 import { memberRoleUpdatedEmailTemplate } from "../templates/emails/memberRoleUpdated.template.js";
-import { CreateOngInput, UpdateOngInput, CreateVolunteerInput, AddMemberInput, UpdateMemberRoleInput } from "../interfaces/ong.interface.js";
+import { CreateOngInput, UpdateOngInput, CreateVolunteerInput, UpdateMemberRoleInput } from "../interfaces/ong.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
 import {
   getOngAccess,
@@ -151,66 +151,48 @@ export class OngService {
   async createVolunteer(userId: string, ongId: string, data: CreateVolunteerInput) {
     requireManager(await getOngAccess(userId, ongId), "Apenas o gestor pode cadastrar voluntários.");
 
-    let user = await prisma.user.findUnique({
+    // Conta que já existe entra só por vontade própria, pelo link de convite.
+    // Antes o gestor vinculava qualquer conta pelo e-mail, sem a pessoa saber.
+    const existingUser = await prisma.user.findUnique({
       where: { email: data.email },
+      select: { id: true },
     });
 
-    if (!user) {
-      const hashedPassword = await bcrypt.hash(data.password, 10);
-      user = await prisma.user.create({
+    if (existingUser) {
+      throw new AppError(
+        "Já existe uma conta com este e-mail. Envie o link de convite para a pessoa entrar na organização.",
+        409,
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    const membership = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
         data: {
           name: data.name,
           email: data.email,
           password: hashedPassword,
         },
       });
-    }
 
-    const existingMembership = await prisma.userOng.findUnique({
-      where: {
-        userId_ongId: {
+      return tx.userOng.create({
+        data: {
           userId: user.id,
           ongId,
+          role: "member",
+          active: true,
         },
-      },
-    });
-
-    if (existingMembership) {
-      if (!existingMembership.active) {
-        const reactivated = await prisma.userOng.update({
-          where: { id: existingMembership.id },
-          data: { active: true, role: "member" },
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
             },
           },
-        });
-        return reactivated;
-      }
-      throw new AppError("Este usuário já é membro ativo desta organização.", 400);
-    }
-
-    const membership = await prisma.userOng.create({
-      data: {
-        userId: user.id,
-        ongId,
-        role: "member",
-        active: true,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
         },
-      },
+      });
     });
 
     try {
@@ -235,21 +217,6 @@ export class OngService {
     } catch (err) {
       console.error("[VOLUNTEER][EMAIL] Erro ao enviar e-mail de boas-vindas:", err);
     }
-
-    return membership;
-  }
-
-  async addMember(adminUserId: string, ongId: string, data: AddMemberInput) {
-    requireManager(await getOngAccess(adminUserId, ongId), "Apenas o gestor pode adicionar membros.");
-
-    const membership = await prisma.userOng.create({
-      data: {
-        userId: data.userId,
-        ongId,
-        role: data.role,
-        active: true,
-      },
-    });
 
     return membership;
   }

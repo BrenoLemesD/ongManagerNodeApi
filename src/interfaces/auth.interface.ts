@@ -10,14 +10,17 @@ export const strongPassword = z
   .regex(/\d/, "A senha deve conter ao menos um número")
   .regex(/[^A-Za-z0-9]/, "A senha deve conter ao menos um caractere especial");
 
+/** E-mail sem espaços e em minúsculas, como fica gravado no banco. */
+export const emailField = z.string().trim().toLowerCase().email("E-mail inválido");
+
 export const sendVerificationCodeSchema = z.object({
-  email: z.string().email("E-mail inválido"),
+  email: emailField,
   ongName: z.string().optional(),
 });
 
 export const registerSchema = z.object({
   name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres"),
-  email: z.string().email("E-mail inválido"),
+  email: emailField,
   password: strongPassword,
   ongName: z.string().optional(),
   ongCnpj: z.string().optional(),
@@ -25,20 +28,20 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email: z.string().email("E-mail inválido"),
+  email: emailField,
   password: z.string().min(1, "Senha é obrigatória"),
 });
 
 export const updateProfileSchema = z.object({
   name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres").optional(),
-  email: z.string().email("E-mail inválido").optional(),
+  email: emailField.optional(),
   phone: z.string().optional().nullable(),
   oldPassword: z.string().optional(),
   newPassword: strongPassword.optional(),
 });
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().email("E-mail inválido"),
+  email: emailField,
 });
 
 export const resetPasswordSchema = z.object({

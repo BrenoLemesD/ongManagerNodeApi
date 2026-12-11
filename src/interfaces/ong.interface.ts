@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { strongPassword } from "./auth.interface.js";
+import { strongPassword, emailField } from "./auth.interface.js";
 
 export const createOngSchema = z.object({
   name: z.string().min(3, "Nome da organização deve ter no mínimo 3 caracteres"),
@@ -15,13 +15,8 @@ export const updateOngSchema = z.object({
 
 export const createVolunteerSchema = z.object({
   name: z.string().min(2, "Nome deve ter no mínimo 2 caracteres"),
-  email: z.string().email("E-mail inválido"),
+  email: emailField,
   password: strongPassword,
-});
-
-export const addMemberSchema = z.object({
-  userId: z.string().min(1, "ID do usuário é obrigatório"),
-  role: z.enum(["gestor", "finance_manager", "member"]).default("member"),
 });
 
 export const updateMemberRoleSchema = z.object({
@@ -41,6 +36,5 @@ export const updateRolePermissionsSchema = z.object({
 export type CreateOngInput = z.infer<typeof createOngSchema>;
 export type UpdateOngInput = z.infer<typeof updateOngSchema>;
 export type CreateVolunteerInput = z.infer<typeof createVolunteerSchema>;
-export type AddMemberInput = z.infer<typeof addMemberSchema>;
 export type UpdateMemberRoleInput = z.infer<typeof updateMemberRoleSchema>;
 export type UpdateRolePermissionsInput = z.infer<typeof updateRolePermissionsSchema>;

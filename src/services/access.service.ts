@@ -107,6 +107,13 @@ export async function getOngAccess(userId: string, ongId: string): Promise<OngAc
     throw new AppError("Acesso negado. Você não pertence a esta organização.", 403);
   }
 
+  // Organização desativada (soft delete) não aceita mais leitura nem escrita.
+  // Conferido depois do vínculo para não revelar a quem é de fora se o id existe.
+  const ong = await prisma.ong.findUnique({ where: { id: ongId }, select: { active: true } });
+  if (!ong || !ong.active) {
+    throw new AppError("Organização não encontrada ou inativa.", 404);
+  }
+
   const role = (activeMember?.role as OrgRole) ?? "gestor";
   const isManager = superAdmin || role === "gestor";
 

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { AuthService } from "../services/auth.service.js";
+import { setSessionCookie, SESSION_COOKIE_OPTIONS } from "../middlewares/auth.middleware.js";
 import { registerSchema, loginSchema, updateProfileSchema, forgotPasswordSchema, resetPasswordSchema, sendVerificationCodeSchema } from "../interfaces/auth.interface.js";
 
 const authService = new AuthService();
@@ -20,14 +21,9 @@ export class AuthController {
       const data = registerSchema.parse(req.body);
       const result = await authService.register(data);
 
-      res.cookie("token", result.token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
-
-      res.status(201).json(result);
+      // O token vai só no cookie httpOnly: no corpo, um script na página poderia lê-lo.
+      setSessionCookie(res, result.token);
+      res.status(201).json({ user: result.user });
     } catch (error) {
       next(error);
     }
@@ -38,14 +34,8 @@ export class AuthController {
       const data = loginSchema.parse(req.body);
       const result = await authService.login(data);
 
-      res.cookie("token", result.token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
-
-      res.status(200).json(result);
+      setSessionCookie(res, result.token);
+      res.status(200).json({ user: result.user });
     } catch (error) {
       next(error);
     }
@@ -65,8 +55,10 @@ export class AuthController {
     try {
       const userId = req.user!.id;
       const data = updateProfileSchema.parse(req.body);
-      const updatedUser = await authService.updateProfile(userId, data);
-      res.status(200).json(updatedUser);
+      const { user, token } = await authService.updateProfile(userId, data);
+      // Com a senha nova, o token antigo deixa de valer: esta sessão recebe um novo.
+      if (token) setSessionCookie(res, token);
+      res.status(200).json(user);
     } catch (error) {
       next(error);
     }
@@ -93,11 +85,7 @@ export class AuthController {
   }
 
   async logout(_req: Request, res: Response): Promise<void> {
-    res.clearCookie("token", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-    });
+    res.clearCookie("token", SESSION_COOKIE_OPTIONS);
     res.status(200).json({ message: "Logout realizado com sucesso" });
   }
 }
