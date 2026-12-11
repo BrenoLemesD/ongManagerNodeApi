@@ -42,3 +42,6 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Pré-visualização dos e-mails (npm run emails:preview)
+tmp/

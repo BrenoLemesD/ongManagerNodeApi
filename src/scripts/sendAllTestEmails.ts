@@ -1,4 +1,16 @@
+/**
+ * Mostra todos os e-mails do sistema, preenchidos com dados de exemplo.
+ *
+ *   npm run emails:preview                 grava os HTML em tmp/emails/ (não precisa de SMTP)
+ *   npm run emails:enviar -- voce@email.com envia os 8 e-mails para o endereço informado
+ *
+ * O envio usa o SMTP do .env (SMTP_HOST, SMTP_USER, SMTP_PASS...). Sem ele, cai no
+ * Ethereal (caixa de teste): nada chega na caixa real e o console mostra o link de cada e-mail.
+ */
+import fs from "fs";
+import path from "path";
 import { sendMail } from "../config/mail.js";
+import { env } from "../config/env.js";
 import { resetPasswordEmailTemplate } from "../templates/emails/resetPassword.template.js";
 import { verificationCodeEmailTemplate } from "../templates/emails/verificationCode.template.js";
 import { taskAssignedEmailTemplate } from "../templates/emails/taskAssigned.template.js";
@@ -8,138 +20,145 @@ import { volunteerWelcomeEmailTemplate } from "../templates/emails/volunteerWelc
 import { memberRoleUpdatedEmailTemplate } from "../templates/emails/memberRoleUpdated.template.js";
 import { passwordChangedEmailTemplate } from "../templates/emails/passwordChanged.template.js";
 
-const TARGET_EMAIL = "ongmanager.contact@gmail.com";
+const FRONT = env.FRONTEND_URL || "http://localhost:5173";
+const ONG = "Instituto Esperança Viva";
+const now = () => new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
-async function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function buildEmails(recipient: string) {
+  return [
+    {
+      slug: "01-recuperacao-senha",
+      subject: "Recuperação de Senha - SocialElo",
+      html: resetPasswordEmailTemplate({
+        name: "Breno Lemes",
+        resetUrl: `${FRONT}/reset-password?token=demo-token-123456`,
+      }),
+    },
+    {
+      slug: "02-codigo-verificacao",
+      subject: "Código de Verificação - SocialElo",
+      html: verificationCodeEmailTemplate({ code: "849203", ongName: ONG }),
+    },
+    {
+      slug: "03-tarefa-atribuida",
+      subject: "[Nova tarefa] Organizar Bazar Beneficente",
+      html: taskAssignedEmailTemplate({
+        userName: "Breno Lemes",
+        ongName: ONG,
+        taskTitle: "Organizar Bazar Beneficente e Triagem de Doações",
+        taskDescription:
+          "Separar roupas e calçados por tamanho, precificar itens e montar a estrutura de caixas no pátio principal da sede.",
+        priority: "alta",
+        deadline: "25/09/2026",
+        assignedByName: "Coordenação Geral",
+        boardUrl: `${FRONT}/kanban`,
+      }),
+    },
+    {
+      slug: "04-tarefa-concluida",
+      subject: "[Tarefa concluída] Entrega de 150 Cestas Básicas",
+      html: taskCompletedEmailTemplate({
+        adminName: "Breno Lemes",
+        ongName: ONG,
+        taskTitle: "Entrega de 150 Cestas Básicas às Famílias Cadastradas",
+        taskDescription:
+          "Distribuição concluída no bairro Jardim Primavera. Todos os comprovantes de entrega foram assinados.",
+        completedByName: "Maria Souza",
+        completedByEmail: "maria.souza@exemplo.org",
+        completedAt: now(),
+        taskPriority: "urgente",
+        boardUrl: `${FRONT}/kanban`,
+      }),
+    },
+    {
+      slug: "05-ingresso-evento",
+      subject: "[Ingresso confirmado] 10ª Noite da Pizza Solidária",
+      html: eventTicketEmailTemplate({
+        guestName: "Breno Lemes",
+        ongName: ONG,
+        eventTitle: "10ª Noite da Pizza Solidária & Música ao Vivo",
+        eventDate: "15 de outubro de 2026 às 19:30",
+        eventLocation: "Salão Comunitário São José - Rua das Flores, 500",
+        ticketCode: "EVT-SOLIDARIO-9421",
+        eventUrl: `${FRONT}/eventos/demo-evento-id`,
+      }),
+    },
+    {
+      slug: "06-boas-vindas-voluntario",
+      subject: `[Boas-vindas] Você agora faz parte da organização ${ONG}`,
+      html: volunteerWelcomeEmailTemplate({
+        userName: "Breno Lemes",
+        ongName: ONG,
+        userEmail: recipient,
+        roleTitle: "Voluntário(a)",
+        loginUrl: `${FRONT}/`,
+      }),
+    },
+    {
+      slug: "07-cargo-atualizado",
+      subject: "[Cargo atualizado] Seu cargo agora é Gestor(a) financeiro",
+      html: memberRoleUpdatedEmailTemplate({
+        userName: "Breno Lemes",
+        ongName: ONG,
+        newRoleLabel: "Gestor(a) financeiro",
+        dashboardUrl: `${FRONT}/dashboard`,
+      }),
+    },
+    {
+      slug: "08-senha-alterada",
+      subject: "[Segurança] Sua senha foi alterada no SocialElo",
+      html: passwordChangedEmailTemplate({
+        userName: "Breno Lemes",
+        changedAt: now(),
+        supportUrl: `${FRONT}/forgot-password`,
+      }),
+    },
+  ];
 }
 
-async function run() {
-  console.log(`\n🚀 Disparando todos os 8 tipos de e-mails transacionais para: ${TARGET_EMAIL}\n`);
+function preview() {
+  const dir = path.resolve("tmp/emails");
+  fs.mkdirSync(dir, { recursive: true });
+  const emails = buildEmails("voluntario@exemplo.org");
 
-  // 1. Redefinição de Senha
-  console.log("1/8 Enviando: Recuperação de Senha...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "1. [Recuperação de Senha] Instruções para redefinir seu acesso",
-    html: resetPasswordEmailTemplate({
-      name: "Breno Lemes",
-      resetUrl: "http://localhost:5173/reset-password?token=demo-token-123456",
-    }),
-  });
-  await sleep(1200);
+  const links = emails
+    .map((e) => `<li><a href="${e.slug}.html" target="view">${e.slug}</a> <small>${e.subject}</small></li>`)
+    .join("\n");
+  fs.writeFileSync(
+    path.join(dir, "index.html"),
+    `<!doctype html><meta charset="utf-8"><title>E-mails SocialElo</title>
+<body style="margin:0;display:flex;height:100vh;font-family:system-ui">
+<ul style="width:340px;padding:16px 24px;overflow:auto;line-height:2">${links}</ul>
+<iframe name="view" src="${emails[0].slug}.html" style="flex:1;border:0;border-left:1px solid #ddd"></iframe></body>`,
+  );
+  for (const e of emails) fs.writeFileSync(path.join(dir, `${e.slug}.html`), e.html);
 
-  // 2. Código de Verificação ao Criar ONG (10 min)
-  console.log("2/8 Enviando: Código de Verificação (10 min)...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "2. [Código de Verificação] Confirme seu e-mail para criar a ONG",
-    html: verificationCodeEmailTemplate({
-      code: "849203",
-      ongName: "Instituto Esperança Viva",
-    }),
-  });
-  await sleep(1200);
-
-  // 3. Tarefa Atribuída no Kanban
-  console.log("3/8 Enviando: Nova Tarefa Atribuída...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "3. [Nova Tarefa Atribuída] Organizar Bazar Beneficente 2026",
-    html: taskAssignedEmailTemplate({
-      userName: "Breno Lemes",
-      ongName: "Instituto Esperança Viva",
-      taskTitle: "Organizar Bazar Beneficente e Triagem de Doações",
-      taskDescription: "Separar roupas e calçados por tamanho, precificar itens e montar a estrutura de caixas no pátio principal da sede.",
-      priority: "alta",
-      deadline: "25/09/2026",
-      assignedByName: "Coordenação Geral",
-      boardUrl: "http://localhost:5173/kanban",
-    }),
-  });
-  await sleep(1200);
-
-  // 4. Tarefa Finalizada (Alerta aos Administradores)
-  console.log("4/8 Enviando: Tarefa Concluída (Alerta aos Admins)...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "4. [Tarefa Finalizada] Entrega de 150 Cestas Básicas às Famílias",
-    html: taskCompletedEmailTemplate({
-      adminName: "Breno Lemes",
-      ongName: "Instituto Esperança Viva",
-      taskTitle: "Entrega de 150 Cestas Básicas às Famílias Cadastradas",
-      taskDescription: "Distribuição concluída com sucesso no bairro Jardim Primavera. Todos os comprovantes de entrega foram assinados.",
-      completedByName: "Maria Souza (Voluntária Líder)",
-      completedByEmail: "maria.souza@ongesperanca.org",
-      completedAt: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
-      taskPriority: "urgente",
-      boardUrl: "http://localhost:5173/kanban",
-    }),
-  });
-  await sleep(1200);
-
-  // 5. Ingresso Confirmado de Evento Social
-  console.log("5/8 Enviando: Ingresso Confirmado (Ticket Pass)...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "5. [Ingresso Confirmado] 10ª Noite da Pizza Solidária",
-    html: eventTicketEmailTemplate({
-      guestName: "Breno Lemes",
-      ongName: "Instituto Esperança Viva",
-      eventTitle: "10ª Noite da Pizza Solidária & Música ao Vivo",
-      eventDate: "15 de Outubro de 2026 às 19:30",
-      eventLocation: "Salão Comunitário São José - Rua das Flores, 500",
-      ticketCode: "EVT-SOLIDARIO-9421",
-      eventUrl: "http://localhost:5173/eventos/demo-evento-id",
-    }),
-  });
-  await sleep(1200);
-
-  // 6. Boas-vindas ao Voluntário Cadastrado
-  console.log("6/8 Enviando: Boas-vindas ao Voluntário...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "6. [Boas-vindas] Bem-vindo(a) à equipe do Instituto Esperança Viva!",
-    html: volunteerWelcomeEmailTemplate({
-      userName: "Breno Lemes",
-      ongName: "Instituto Esperança Viva",
-      userEmail: TARGET_EMAIL,
-      roleTitle: "Voluntário(a) de Ação Social",
-      loginUrl: "http://localhost:5173/",
-    }),
-  });
-  await sleep(1200);
-
-  // 7. Atualização / Promoção de Cargo
-  console.log("7/8 Enviando: Atualização de Cargo...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "7. [Atualização de Cargo] Seu papel na ONG foi promovido para Gestor(a) Financeiro",
-    html: memberRoleUpdatedEmailTemplate({
-      userName: "Breno Lemes",
-      ongName: "Instituto Esperança Viva",
-      newRoleLabel: "Gestor(a) Financeiro",
-      dashboardUrl: "http://localhost:5173/dashboard",
-    }),
-  });
-  await sleep(1200);
-
-  // 8. Alerta de Segurança: Senha Alterada
-  console.log("8/8 Enviando: Alerta de Segurança (Senha Alterada)...");
-  await sendMail({
-    to: TARGET_EMAIL,
-    subject: "8. [Alerta de Segurança] A senha da sua conta foi alterada",
-    html: passwordChangedEmailTemplate({
-      userName: "Breno Lemes",
-      changedAt: new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }),
-      supportUrl: "http://localhost:5173/forgot-password",
-    }),
-  });
-
-  console.log("\n🎉 TODOS OS 8 E-MAILS FORAM DISPARADOS COM SUCESSO!\n");
+  console.log(`${emails.length} e-mails gravados em ${dir}`);
+  console.log(`Abra ${path.join(dir, "index.html")} no navegador.`);
 }
 
-run().catch((err) => {
-  console.error("❌ Erro ao disparar e-mails:", err);
+async function send(recipient: string) {
+  const emails = buildEmails(recipient);
+  console.log(`Enviando ${emails.length} e-mails para ${recipient}...\n`);
+  for (const [i, e] of emails.entries()) {
+    console.log(`${i + 1}/${emails.length} ${e.slug}`);
+    await sendMail({ to: recipient, subject: `${i + 1}. ${e.subject}`, html: e.html });
+    // Intervalo curto para o provedor não tratar como rajada
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  console.log("\nPronto.");
+}
+
+const arg = process.argv[2];
+
+if (!arg || arg === "--preview") {
+  preview();
+} else if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(arg)) {
+  send(arg).catch((err) => {
+    console.error("Erro ao enviar:", err);
+    process.exit(1);
+  });
+} else {
+  console.error("Uso: npm run emails:preview  |  npm run emails:enviar -- voce@email.com");
   process.exit(1);
-});
+}

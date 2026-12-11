@@ -11,7 +11,9 @@
     "prisma:db:push": "prisma db push",
     "db:migrate-data": "tsx src/scripts/migrateRolesAndCategories.ts",
     "superadmin": "tsx src/scripts/setSuperAdmin.ts",
-    "seed:demo": "tsx src/scripts/seedDemo.ts"
+    "seed:demo": "tsx src/scripts/seedDemo.ts",
+    "emails:preview": "tsx src/scripts/sendAllTestEmails.ts --preview",
+    "emails:enviar": "tsx src/scripts/sendAllTestEmails.ts"
   },
   "keywords": [
     "express",
