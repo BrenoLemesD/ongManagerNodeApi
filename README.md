@@ -118,7 +118,7 @@ npm run seed:demo
 ```
 
 ### Banco que já tinha dados antes dos perfis e categorias
-Depois do `db push`, converte o cargo `admin` em `gestor` e transforma as categorias antigas (texto livre) em categorias cadastradas. Pode rodar mais de uma vez.
+Depois de aplicar as migrations, converte o cargo `admin` em `gestor` e transforma as categorias antigas (texto livre) em categorias cadastradas. Pode rodar mais de uma vez.
 ```bash
 npm run db:migrate-data
 ```
@@ -132,8 +132,13 @@ npm run superadmin -- seu@email.com --remove  # volta a usuário comum
 ### 3. Executar as Migrações do Prisma
 ```bash
 npx prisma generate
-npx prisma db push
+npx prisma migrate deploy
 ```
+O histórico do banco fica em `prisma/migrations/` (a `0_init` é a baseline com o schema inicial).
+
+- **Mudou o `schema.prisma`?** Rode `npm run prisma:migrate -- --name descricao-curta`: gera a pasta da migration com o `.sql` e aplica no banco local. A migration vai no mesmo commit da mudança no schema.
+- **Produção:** `npm run prisma:deploy` aplica só as migrations pendentes, sem apagar dados.
+- **Banco criado antes das migrations (com `db push`):** rode uma vez `npx prisma migrate resolve --applied 0_init` para marcar a baseline como já aplicada.
 
 ### 4. Iniciar o Servidor de Desenvolvimento
 ```bash
