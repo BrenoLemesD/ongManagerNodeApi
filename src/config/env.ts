@@ -6,7 +6,8 @@ dotenv.config();
 const envSchema = z.object({
   PORT: z.string().default("3333"),
   DATABASE_URL: z.string(),
-  JWT_SECRET: z.string(),
+  // Segredo curto pode ser quebrado por força bruta e permitir forjar tokens
+  JWT_SECRET: z.string().min(32, "JWT_SECRET deve ter pelo menos 32 caracteres"),
   JWT_EXPIRES_IN: z.string().default("7d"),
   CORS_ORIGIN: z.string().default("http://localhost:5173"),
   FRONTEND_URL: z.string().default("http://localhost:5173"),
