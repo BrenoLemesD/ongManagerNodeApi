@@ -1,5 +1,8 @@
 import { Request, Response, NextFunction } from "express";
-import { ZodError } from "zod";
+import { z, ZodError } from "zod";
+
+// Mensagens padrão do Zod em português (as dos schemas continuam valendo)
+z.config(z.locales.ptBR());
 
 export class AppError extends Error {
   public readonly statusCode: number;
@@ -23,8 +26,8 @@ export function errorMiddleware(
   }
 
   if (err instanceof ZodError) {
-    const message = err.errors.map((e) => e.message).join(", ") || "Dados inválidos";
-    res.status(400).json({ message, details: err.errors });
+    const message = err.issues.map((issue) => issue.message).join(", ") || "Dados inválidos";
+    res.status(400).json({ message, details: err.issues });
     return;
   }
 
