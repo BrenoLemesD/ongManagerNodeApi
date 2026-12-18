@@ -5,6 +5,7 @@ import {
   updateEventSchema,
   registerGuestSchema,
   updateGuestStatusSchema,
+  listGuestsQuerySchema,
 } from "../interfaces/event.interface.js";
 
 const eventService = new EventService();
@@ -65,13 +66,13 @@ export class EventController {
   async getEventGuests(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const { ongId, eventId } = req.params;
-      const { search, status } = req.query;
+      const { search, status } = listGuestsQuerySchema.parse(req.query);
       const guests = await eventService.getEventGuests(
         req.user!.id,
         ongId,
         eventId,
-        search as string | undefined,
-        status as string | undefined
+        search,
+        status
       );
       res.status(200).json(guests);
     } catch (error) {

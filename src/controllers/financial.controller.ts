@@ -7,6 +7,7 @@ import {
   summaryFinancialQuerySchema,
   createCategorySchema,
   updateCategorySchema,
+  exportFinancialQuerySchema,
 } from "../interfaces/financial.interface.js";
 import { FinancialCategoryService } from "../services/financialCategory.service.js";
 
@@ -71,8 +72,7 @@ export class FinancialController {
   async exportTransactions(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ongId = req.params.ongId;
-      const query = listFinancialQuerySchema.parse(req.query);
-      const format = (req.query.format as "csv" | "pdf") || "csv";
+      const { format, ...query } = exportFinancialQuerySchema.parse(req.query);
 
       const fileData = await financialService.exportTransactions(req.user!.id, ongId, query, format);
 

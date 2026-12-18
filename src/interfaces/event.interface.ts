@@ -52,6 +52,12 @@ export const updateGuestStatusSchema = z.object({
   status: z.enum(["confirmado", "presente", "cancelado"]),
 });
 
+/** Filtros da lista de convidados. Sem isto, ?status[not]=x chegava ao Prisma como operador. */
+export const listGuestsQuerySchema = z.object({
+  search: text(150).optional(),
+  status: z.enum(["todos", "confirmado", "presente", "cancelado"]).or(z.literal("")).optional(),
+});
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type RegisterGuestInput = z.infer<typeof registerGuestSchema>;

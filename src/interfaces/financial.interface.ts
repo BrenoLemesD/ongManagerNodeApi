@@ -40,6 +40,10 @@ export const listFinancialQuerySchema = z.object({
   orderDir: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
+export const exportFinancialQuerySchema = listFinancialQuerySchema.extend({
+  format: z.enum(["csv", "pdf"]).default("csv"),
+});
+
 export const summaryFinancialQuerySchema = z.object({
   startDate: optionalDateField.optional(),
   endDate: optionalDateField.optional(),
