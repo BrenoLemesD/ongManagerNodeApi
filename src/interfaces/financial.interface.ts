@@ -7,11 +7,15 @@ const amount = z
   .transform((val) => Number(val))
   .refine((val) => Number.isFinite(val) && val > 0 && val < 1e10, "Valor inválido");
 
+/** Valor do filtro de projeto que traz só os lançamentos sem projeto. */
+export const GENERAL_PROJECT = "geral";
+
 export const createFinancialSchema = z.object({
   type: z.enum(["receita", "despesa"]),
   amount,
   description: text(200).min(1, "Descrição é obrigatória"),
   categoryId: idField,
+  projectId: idField.nullable().optional(),
   date: dateField,
   status: z.enum(["pendente", "confirmado"]).default("confirmado"),
   notes: text(1000).optional(),
@@ -22,6 +26,7 @@ export const updateFinancialSchema = z.object({
   amount: amount.optional(),
   description: text(200).optional(),
   categoryId: idField.optional(),
+  projectId: idField.nullable().optional(),
   date: dateField.optional(),
   status: z.enum(["pendente", "confirmado"]).optional(),
   notes: text(1000).optional(),
@@ -33,6 +38,8 @@ export const listFinancialQuerySchema = z.object({
   take: z.coerce.number().int().min(1, "take inválido").max(100, "take deve ser no máximo 100").default(10),
   type: z.enum(["receita", "despesa"]).optional(),
   categoryId: idField.optional(),
+  /** id do projeto, ou "geral" para os lançamentos sem projeto */
+  projectId: idField.optional(),
   status: z.enum(["pendente", "confirmado"]).optional(),
   startDate: optionalDateField.optional(),
   endDate: optionalDateField.optional(),
@@ -45,6 +52,7 @@ export const exportFinancialQuerySchema = listFinancialQuerySchema.extend({
 });
 
 export const summaryFinancialQuerySchema = z.object({
+  projectId: idField.optional(),
   startDate: optionalDateField.optional(),
   endDate: optionalDateField.optional(),
 });
@@ -58,6 +66,17 @@ export const updateCategorySchema = z.object({
   name: z.string().trim().min(2, "Nome da categoria deve ter no mínimo 2 caracteres").max(40, "Nome muito longo"),
 });
 
+const projectName = z.string().trim().min(2, "Nome do projeto deve ter no mínimo 2 caracteres").max(80, "Nome muito longo");
+
+export const createProjectSchema = z.object({ name: projectName });
+
+export const updateProjectSchema = z.object({
+  name: projectName.optional(),
+  active: z.boolean().optional(),
+});
+
+export type CreateProjectInput = z.infer<typeof createProjectSchema>;
+export type UpdateProjectInput = z.infer<typeof updateProjectSchema>;
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 export type CreateFinancialInput = z.infer<typeof createFinancialSchema>;

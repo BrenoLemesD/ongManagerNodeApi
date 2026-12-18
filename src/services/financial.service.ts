@@ -1,9 +1,17 @@
 import PDFDocument from "pdfkit";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
-import { CreateFinancialInput, UpdateFinancialInput, ListFinancialQuery, SummaryFinancialQuery } from "../interfaces/financial.interface.js";
+import { GENERAL_PROJECT, CreateFinancialInput, UpdateFinancialInput, ListFinancialQuery, SummaryFinancialQuery } from "../interfaces/financial.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
 import { getOngAccess, requireFinance, requireMembership } from "./access.service.js";
 import { resolveCategory } from "./financialCategory.service.js";
+import { resolveProject } from "./project.service.js";
+
+/** Sem filtro: todos. "geral": só os sem projeto. Outro valor: o projeto com esse id. */
+function projectFilter(projectId?: string): Prisma.FinancialWhereInput {
+  if (!projectId) return {};
+  return { projectId: projectId === GENERAL_PROJECT ? null : projectId };
+}
 
 /**
  * Célula de CSV segura para abrir no Excel.
@@ -23,6 +31,7 @@ export class FinancialService {
     requireFinance(access, "manage");
     const membershipId = requireMembership(access);
     const category = await resolveCategory(ongId, data.categoryId, data.type);
+    const project = data.projectId ? await resolveProject(ongId, data.projectId) : null;
 
     const transaction = await prisma.financial.create({
       data: {
@@ -32,12 +41,14 @@ export class FinancialService {
         description: data.description,
         category: category.name,
         categoryId: category.id,
+        projectId: project?.id ?? null,
         date: new Date(data.date),
         status: data.status,
         notes: data.notes,
         createdById: membershipId,
       },
       include: {
+        project: { select: { id: true, name: true } },
         createdBy: {
           include: {
             user: { select: { id: true, name: true, email: true } },
@@ -52,7 +63,7 @@ export class FinancialService {
   async listTransactions(userId: string, ongId: string, query: ListFinancialQuery) {
     requireFinance(await getOngAccess(userId, ongId), "view");
 
-    const where: any = { ongId };
+    const where: Prisma.FinancialWhereInput = { ongId, ...projectFilter(query.projectId) };
 
     if (query.type) {
       where.type = query.type;
@@ -67,13 +78,10 @@ export class FinancialService {
     }
 
     if (query.startDate || query.endDate) {
-      where.date = {};
-      if (query.startDate) {
-        where.date.gte = new Date(query.startDate);
-      }
-      if (query.endDate) {
-        where.date.lte = new Date(query.endDate);
-      }
+      where.date = {
+        ...(query.startDate && { gte: new Date(query.startDate) }),
+        ...(query.endDate && { lte: new Date(query.endDate) }),
+      };
     }
 
     const [total, data] = await Promise.all([
@@ -86,6 +94,7 @@ export class FinancialService {
           [query.orderBy || "date"]: query.orderDir || "desc",
         },
         include: {
+          project: { select: { id: true, name: true } },
           createdBy: {
             include: {
               user: { select: { id: true, name: true, email: true } },
@@ -108,16 +117,13 @@ export class FinancialService {
   async getSummary(userId: string, ongId: string, query: SummaryFinancialQuery) {
     requireFinance(await getOngAccess(userId, ongId), "view");
 
-    const where: any = { ongId };
+    const where: Prisma.FinancialWhereInput = { ongId, ...projectFilter(query.projectId) };
 
     if (query.startDate || query.endDate) {
-      where.date = {};
-      if (query.startDate) {
-        where.date.gte = new Date(query.startDate);
-      }
-      if (query.endDate) {
-        where.date.lte = new Date(query.endDate);
-      }
+      where.date = {
+        ...(query.startDate && { gte: new Date(query.startDate) }),
+        ...(query.endDate && { lte: new Date(query.endDate) }),
+      };
     }
 
     const transactions = await prisma.financial.findMany({
@@ -178,6 +184,12 @@ export class FinancialService {
       category = await resolveCategory(ongId, categoryId, finalType);
     }
 
+    // Só confere quando o projeto muda: lançamento de projeto arquivado segue editável
+    let projectId = existing.projectId;
+    if (data.projectId !== undefined && data.projectId !== existing.projectId) {
+      projectId = data.projectId ? (await resolveProject(ongId, data.projectId)).id : null;
+    }
+
     const updated = await prisma.financial.update({
       where: { id },
       data: {
@@ -186,11 +198,13 @@ export class FinancialService {
         description: data.description !== undefined ? data.description : existing.description,
         category: category ? category.name : existing.category,
         categoryId: category ? category.id : existing.categoryId,
+        projectId,
         date: data.date !== undefined ? new Date(data.date) : existing.date,
         status: data.status !== undefined ? data.status : existing.status,
         notes: data.notes !== undefined ? data.notes : existing.notes,
       },
       include: {
+        project: { select: { id: true, name: true } },
         createdBy: {
           include: {
             user: { select: { id: true, name: true, email: true } },
@@ -223,25 +237,27 @@ export class FinancialService {
   async exportTransactions(userId: string, ongId: string, query: ListFinancialQuery, format: "csv" | "pdf" = "csv") {
     requireFinance(await getOngAccess(userId, ongId), "view");
 
-    const where: any = { ongId };
+    const where: Prisma.FinancialWhereInput = { ongId, ...projectFilter(query.projectId) };
 
     if (query.type) where.type = query.type;
     if (query.categoryId) where.categoryId = query.categoryId;
     if (query.status) where.status = query.status;
 
     if (query.startDate || query.endDate) {
-      where.date = {};
-      if (query.startDate) where.date.gte = new Date(query.startDate);
-      if (query.endDate) where.date.lte = new Date(query.endDate);
+      where.date = {
+        ...(query.startDate && { gte: new Date(query.startDate) }),
+        ...(query.endDate && { lte: new Date(query.endDate) }),
+      };
     }
 
     const transactions = await prisma.financial.findMany({
       where,
       orderBy: { date: "desc" },
+      include: { project: { select: { name: true } } },
     });
 
     if (format === "csv") {
-      const headers = ["ID", "Data", "Tipo", "Valor", "Descrição", "Categoria", "Status"];
+      const headers = ["ID", "Data", "Tipo", "Valor", "Descrição", "Categoria", "Status", "Projeto"];
       const rows = transactions.map((t) => [
         t.id,
         t.date.toISOString().split("T")[0],
@@ -250,6 +266,7 @@ export class FinancialService {
         t.description,
         t.category,
         t.status,
+        t.project?.name ?? "Geral",
       ]);
 
       const csvString = [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
@@ -281,7 +298,7 @@ export class FinancialService {
         doc.moveDown();
 
         transactions.forEach((t, i) => {
-          doc.fontSize(10).text(`${i + 1}. [${t.date.toISOString().split("T")[0]}] ${t.type.toUpperCase()} - R$ ${Number(t.amount).toFixed(2)} | ${t.description} (${t.category}) - Status: ${t.status}`);
+          doc.fontSize(10).text(`${i + 1}. [${t.date.toISOString().split("T")[0]}] ${t.type.toUpperCase()} - R$ ${Number(t.amount).toFixed(2)} | ${t.description} (${t.category}) - Projeto: ${t.project?.name ?? "Geral"} - Status: ${t.status}`);
         });
 
         doc.end();

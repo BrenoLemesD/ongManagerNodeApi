@@ -8,11 +8,15 @@ import {
   createCategorySchema,
   updateCategorySchema,
   exportFinancialQuerySchema,
+  createProjectSchema,
+  updateProjectSchema,
 } from "../interfaces/financial.interface.js";
 import { FinancialCategoryService } from "../services/financialCategory.service.js";
+import { ProjectService } from "../services/project.service.js";
 
 const financialService = new FinancialService();
 const categoryService = new FinancialCategoryService();
+const projectService = new ProjectService();
 
 export class FinancialController {
   async createTransaction(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -79,6 +83,42 @@ export class FinancialController {
       res.setHeader("Content-Type", fileData.contentType);
       res.setHeader("Content-Disposition", `attachment; filename="${fileData.filename}"`);
       res.send(fileData.buffer);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listProjects(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      res.status(200).json(await projectService.list(req.user!.id, req.params.ongId));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createProject(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = createProjectSchema.parse(req.body);
+      res.status(201).json(await projectService.create(req.user!.id, req.params.ongId, data));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateProject(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = updateProjectSchema.parse(req.body);
+      const { ongId, projectId } = req.params;
+      res.status(200).json(await projectService.update(req.user!.id, ongId, projectId, data));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteProject(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { ongId, projectId } = req.params;
+      res.status(200).json(await projectService.remove(req.user!.id, ongId, projectId));
     } catch (error) {
       next(error);
     }

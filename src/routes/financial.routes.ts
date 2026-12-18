@@ -120,6 +120,115 @@ router.delete("/categories/:categoryId", financialController.deleteCategory);
 
 /**
  * @openapi
+ * /ong/{ongId}/financial/projects:
+ *   get:
+ *     summary: Listar projetos da organização (com quantidade de lançamentos)
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Projetos ativos e arquivados.
+ *   post:
+ *     summary: Criar projeto (quem gerencia o financeiro)
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name:
+ *                 type: string
+ *     responses:
+ *       201:
+ *         description: Projeto criado.
+ *       409:
+ *         description: Já existe projeto com esse nome.
+ */
+router.get("/projects", financialController.listProjects);
+router.post("/projects", financialController.createProject);
+
+/**
+ * @openapi
+ * /ong/{ongId}/financial/projects/{projectId}:
+ *   patch:
+ *     summary: Renomear, arquivar ou reativar projeto
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               name:
+ *                 type: string
+ *               active:
+ *                 type: boolean
+ *     responses:
+ *       200:
+ *         description: Projeto atualizado.
+ *   delete:
+ *     summary: Excluir projeto sem lançamentos
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: ongId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: projectId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Projeto excluído.
+ *       409:
+ *         description: Projeto com lançamentos.
+ */
+router.patch("/projects/:projectId", financialController.updateProject);
+router.delete("/projects/:projectId", financialController.deleteProject);
+
+/**
+ * @openapi
  * /ong/{ongId}/financial:
  *   post:
  *     summary: Criar novo lançamento financeiro (cargos que gerenciam o financeiro)
@@ -151,6 +260,10 @@ router.delete("/categories/:categoryId", financialController.deleteCategory);
  *                 type: string
  *               categoryId:
  *                 type: string
+ *               projectId:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Vazio ou null = lançamento geral
  *               date:
  *                 type: string
  *                 format: date
@@ -192,6 +305,11 @@ router.delete("/categories/:categoryId", financialController.deleteCategory);
  *         schema:
  *           type: string
  *       - in: query
+ *         name: projectId
+ *         description: Id do projeto, ou "geral" para lançamentos sem projeto
+ *         schema:
+ *           type: string
+ *       - in: query
  *         name: startDate
  *         schema:
  *           type: string
@@ -221,6 +339,11 @@ router.get("/", financialController.listTransactions);
  *       - in: path
  *         name: ongId
  *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: projectId
+ *         description: Id do projeto, ou "geral" para lançamentos sem projeto
  *         schema:
  *           type: string
  *       - in: query
@@ -267,6 +390,11 @@ router.get("/summary", financialController.getSummary);
  *           enum: [receita, despesa]
  *       - in: query
  *         name: categoryId
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: projectId
+ *         description: Id do projeto, ou "geral" para lançamentos sem projeto
  *         schema:
  *           type: string
  *       - in: query
