@@ -83,12 +83,16 @@ model KanbanTask {
   ongId        String
   createdById  String
   assignedToId String?
+  eventId      String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   ong          Ong           @relation(fields: [ongId], references: [id], onDelete: Cascade)
   createdBy    User          @relation("TasksCreated", fields: [createdById], references: [id])
   assignedTo   User?         @relation("TasksAssigned", fields: [assignedToId], references: [id])
+  event        Event?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
   history      TaskHistory[]
+
+  @@index([eventId])
 }
 
 model TaskHistory {
@@ -180,6 +184,7 @@ model Event {
   ong             Ong          @relation(fields: [ongId], references: [id], onDelete: Cascade)
   createdBy       User         @relation("EventsCreated", fields: [createdById], references: [id])
   guests          EventGuest[]
+  tasks           KanbanTask[]
 
   @@index([ongId, date])
   @@index([ongId, status])

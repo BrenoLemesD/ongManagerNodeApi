@@ -42,6 +42,10 @@ router.use(authMiddleware);
  *                 format: date-time
  *               assignedToId:
  *                 type: string
+ *               eventId:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Evento em aberto da organização
  *     responses:
  *       201:
  *         description: Tarefa criada com sucesso.

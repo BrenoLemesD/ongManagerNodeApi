@@ -9,6 +9,7 @@ export const createTaskSchema = z.object({
   priority: z.enum(["baixa", "media", "alta", "urgente"]).default("media"),
   deadline: optionalDateField.nullable().optional(),
   assignedToId: idField.nullable().optional(),
+  eventId: idField.nullable().optional(),
 });
 
 export const updateTaskSchema = z.object({
@@ -18,6 +19,7 @@ export const updateTaskSchema = z.object({
   status: z.enum(["a_fazer", "em_andamento", "aguardando_aprovacao", "concluido"]).optional(),
   deadline: optionalDateField.nullable().optional(),
   assignedToId: idField.nullable().optional(),
+  eventId: idField.nullable().optional(),
 });
 
 export const updateTaskStatusSchema = z.object({

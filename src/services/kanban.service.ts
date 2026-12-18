@@ -5,7 +5,11 @@ import { taskCompletedEmailTemplate } from "../templates/emails/taskCompleted.te
 import { taskAssignedEmailTemplate } from "../templates/emails/taskAssigned.template.js";
 import { CreateTaskInput, UpdateTaskInput, UpdateTaskStatusInput } from "../interfaces/kanban.interface.js";
 import { AppError } from "../middlewares/error.middleware.js";
-import { getOngAccess, requireTasksManage } from "./access.service.js";
+import { getOngAccess, requireEvents, requireTasksManage, type OngAccess } from "./access.service.js";
+
+/** Evento vinculado à tarefa: só vai na resposta para cargos que podem ver eventos. */
+const eventInclude = (access: OngAccess) =>
+  access.permissions.events !== "none" && { select: { id: true, title: true, date: true, status: true } };
 
 export class KanbanService {
   private async notifyAdminsTaskCompleted(ongId: string, task: any, actorUserId: string) {
@@ -142,11 +146,26 @@ export class KanbanService {
     throw new AppError("Usuário responsável não encontrado na organização.", 404);
   }
 
+  /** Confere que o evento é da organização e está em aberto. */
+  private async resolveEventId(access: OngAccess, eventId: string): Promise<string> {
+    requireEvents(access, "view");
+    const event = await prisma.event.findFirst({
+      where: { id: eventId, ongId: access.ongId },
+      select: { id: true, status: true },
+    });
+    if (!event) throw new AppError("Evento não encontrado nesta organização.", 404);
+    if (event.status !== "ativo") {
+      throw new AppError(`Este evento está ${event.status}. Escolha um evento em aberto.`, 400);
+    }
+    return event.id;
+  }
+
   async createTask(userId: string, ongId: string, data: CreateTaskInput) {
     const access = await getOngAccess(userId, ongId);
     requireTasksManage(access, "Seu cargo não pode criar tarefas.");
 
     const resolvedAssignedUserId = await this.resolveAssignedUserId(data.assignedToId, ongId);
+    const eventId = data.eventId ? await this.resolveEventId(access, data.eventId) : null;
 
     const task = await prisma.kanbanTask.create({
       data: {
@@ -158,10 +177,12 @@ export class KanbanService {
         ongId,
         createdById: userId,
         assignedToId: resolvedAssignedUserId,
+        eventId,
       },
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
+        event: eventInclude(access),
       },
     });
 
@@ -190,6 +211,7 @@ export class KanbanService {
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
+        event: eventInclude(access),
       },
       orderBy: [
         { priority: "desc" },
@@ -211,6 +233,7 @@ export class KanbanService {
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
+        event: eventInclude(access),
         history: {
           include: {
             actor: { select: { id: true, name: true, email: true } },
@@ -243,6 +266,12 @@ export class KanbanService {
       ? await this.resolveAssignedUserId(data.assignedToId, ongId)
       : existingTask.assignedToId;
 
+    // Só confere quando o vínculo muda: a tarefa segue editável depois que o evento encerra
+    let eventId = existingTask.eventId;
+    if (data.eventId !== undefined && data.eventId !== existingTask.eventId) {
+      eventId = data.eventId ? await this.resolveEventId(access, data.eventId) : null;
+    }
+
     const updatedTask = await prisma.kanbanTask.update({
       where: { id: taskId },
       data: {
@@ -252,10 +281,12 @@ export class KanbanService {
         status: data.status !== undefined ? data.status : existingTask.status,
         deadline: data.deadline !== undefined ? (data.deadline ? new Date(data.deadline) : null) : existingTask.deadline,
         assignedToId: resolvedAssignedUserId,
+        eventId,
       },
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
+        event: eventInclude(access),
       },
     });
 
@@ -313,6 +344,7 @@ export class KanbanService {
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },
+        event: eventInclude(access),
       },
     });
 
