@@ -94,8 +94,8 @@ A documentação interativa da API (OpenAPI 3.0) é gerada automaticamente e pod
 
 ### 1. Clonar o Repositório e Instalar Dependências
 ```bash
-git clone https://github.com/BrenoLemesD/ongManagerNodeApi.git
-cd ongManagerNodeApi
+git clone https://github.com/SocialElo/socialelo-api.git
+cd socialelo-api
 npm install
 ```
 
