@@ -229,6 +229,80 @@ router.delete("/projects/:projectId", financialController.deleteProject);
 
 /**
  * @openapi
+ * /ong/{ongId}/financial/accounts:
+ *   get:
+ *     summary: Listar contas bancárias e caixas, com saldo atual
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: ongId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Contas da organização (saldo = inicial + confirmados). }
+ *   post:
+ *     summary: Cadastrar conta
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: ongId, required: true, schema: { type: string } }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, type]
+ *             properties:
+ *               name: { type: string }
+ *               type: { type: string, enum: [corrente, poupanca, caixa, aplicacao, outro] }
+ *               bankName: { type: string }
+ *               agency: { type: string }
+ *               accountNumber: { type: string }
+ *               pixKey: { type: string }
+ *               initialBalance: { type: number }
+ *               active: { type: boolean }
+ *     responses:
+ *       201: { description: Conta criada. }
+ *       409: { description: Já existe conta com esse nome. }
+ */
+router.get("/accounts", financialController.listAccounts);
+router.post("/accounts", financialController.createAccount);
+
+/**
+ * @openapi
+ * /ong/{ongId}/financial/accounts/{accountId}:
+ *   put:
+ *     summary: Atualizar conta (mesmo corpo do cadastro; active=false arquiva)
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: ongId, required: true, schema: { type: string } }
+ *       - { in: path, name: accountId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Conta atualizada. }
+ *   delete:
+ *     summary: Excluir conta sem movimentação
+ *     tags: [Financeiro]
+ *     security:
+ *       - cookieAuth: []
+ *       - bearerAuth: []
+ *     parameters:
+ *       - { in: path, name: ongId, required: true, schema: { type: string } }
+ *       - { in: path, name: accountId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: Conta excluída. }
+ *       409: { description: Conta com lançamentos ou doações. }
+ */
+router.put("/accounts/:accountId", financialController.updateAccount);
+router.delete("/accounts/:accountId", financialController.deleteAccount);
+
+/**
+ * @openapi
  * /ong/{ongId}/financial:
  *   post:
  *     summary: Criar novo lançamento financeiro (cargos que gerenciam o financeiro)

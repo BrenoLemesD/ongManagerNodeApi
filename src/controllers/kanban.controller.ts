@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { KanbanService } from "../services/kanban.service.js";
-import { createTaskSchema, updateTaskSchema, updateTaskStatusSchema } from "../interfaces/kanban.interface.js";
+import { createTaskSchema, listTasksQuerySchema, updateTaskSchema, updateTaskStatusSchema } from "../interfaces/kanban.interface.js";
 
 const kanbanService = new KanbanService();
 
@@ -19,7 +19,8 @@ export class KanbanController {
   async getTasks(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const ongId = req.params.ongId;
-      const tasks = await kanbanService.getTasks(req.user!.id, ongId);
+      const query = listTasksQuerySchema.parse(req.query);
+      const tasks = await kanbanService.getTasks(req.user!.id, ongId, query);
       res.status(200).json(tasks);
     } catch (error) {
       next(error);

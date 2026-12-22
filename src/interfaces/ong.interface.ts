@@ -33,6 +33,7 @@ export const updateRolePermissionsSchema = z.object({
     tasksManage: z.boolean(),
     finance: z.enum(["none", "view", "manage"]),
     events: z.enum(["none", "view", "manage"]),
+    donations: z.enum(["none", "view", "manage"]),
   }),
 });
 

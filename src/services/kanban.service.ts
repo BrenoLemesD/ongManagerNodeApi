@@ -3,7 +3,8 @@ import { env } from "../config/env.js";
 import { sendMailSafe } from "../config/mail.js";
 import { taskCompletedEmailTemplate } from "../templates/emails/taskCompleted.template.js";
 import { taskAssignedEmailTemplate } from "../templates/emails/taskAssigned.template.js";
-import { CreateTaskInput, UpdateTaskInput, UpdateTaskStatusInput } from "../interfaces/kanban.interface.js";
+import { CreateTaskInput, ListTasksQuery, UpdateTaskInput, UpdateTaskStatusInput } from "../interfaces/kanban.interface.js";
+import { dateRangeWhere } from "../interfaces/validators.js";
 import { AppError } from "../middlewares/error.middleware.js";
 import { getOngAccess, requireEvents, requireTasksManage, type OngAccess } from "./access.service.js";
 
@@ -202,12 +203,16 @@ export class KanbanService {
     return task;
   }
 
-  async getTasks(userId: string, ongId: string) {
+  async getTasks(userId: string, ongId: string, query: ListTasksQuery) {
     const access = await getOngAccess(userId, ongId);
 
     // O cargo define se a pessoa vê todas as tarefas ou só as atribuídas a ela
     const tasks = await prisma.kanbanTask.findMany({
-      where: access.permissions.tasksScope === "all" ? { ongId } : { ongId, assignedToId: userId },
+      where: {
+        ongId,
+        ...(access.permissions.tasksScope !== "all" && { assignedToId: userId }),
+        createdAt: dateRangeWhere(query),
+      },
       include: {
         createdBy: { select: { id: true, name: true, email: true } },
         assignedTo: { select: { id: true, name: true, email: true } },

@@ -27,6 +27,8 @@ export interface RolePermissions {
   tasksManage: boolean;
   finance: "none" | "view" | "manage";
   events: "none" | "view" | "manage";
+  /** Doadores e doações (dados pessoais: fechado por padrão para voluntários). */
+  donations: "none" | "view" | "manage";
 }
 
 export const FULL_ACCESS: RolePermissions = {
@@ -34,12 +36,13 @@ export const FULL_ACCESS: RolePermissions = {
   tasksManage: true,
   finance: "manage",
   events: "manage",
+  donations: "manage",
 };
 
 /** Padrões quando o gestor ainda não configurou o cargo (comportamento original do sistema). */
 export const DEFAULT_PERMISSIONS: Record<ConfigurableRole, RolePermissions> = {
-  finance_manager: { tasksScope: "own", tasksManage: false, finance: "manage", events: "view" },
-  member: { tasksScope: "own", tasksManage: false, finance: "view", events: "view" },
+  finance_manager: { tasksScope: "own", tasksManage: false, finance: "manage", events: "view", donations: "manage" },
+  member: { tasksScope: "own", tasksManage: false, finance: "view", events: "view", donations: "none" },
 };
 
 export const ROLE_LABELS: Record<string, string> = {
@@ -62,12 +65,13 @@ export interface OngAccess {
   isManager: boolean;
 }
 
-function toPermissions(row: { tasksScope: string; tasksManage: boolean; finance: string; events: string }): RolePermissions {
+function toPermissions(row: { tasksScope: string; tasksManage: boolean; finance: string; events: string; donations: string }): RolePermissions {
   return {
     tasksScope: row.tasksScope === "all" ? "all" : "own",
     tasksManage: row.tasksManage,
     finance: (["none", "view", "manage"].includes(row.finance) ? row.finance : "view") as RolePermissions["finance"],
     events: (["none", "view", "manage"].includes(row.events) ? row.events : "view") as RolePermissions["events"],
+    donations: (["none", "view", "manage"].includes(row.donations) ? row.donations : "none") as RolePermissions["donations"],
   };
 }
 
@@ -153,6 +157,16 @@ export function requireEvents(access: OngAccess, level: "view" | "manage") {
   if (p === "none" || (level === "manage" && p !== "manage")) {
     throw new AppError(
       level === "manage" ? "Seu cargo não pode alterar eventos." : "Seu cargo não tem acesso aos eventos.",
+      403,
+    );
+  }
+}
+
+export function requireDonations(access: OngAccess, level: "view" | "manage") {
+  const p = access.permissions.donations;
+  if (p === "none" || (level === "manage" && p !== "manage")) {
+    throw new AppError(
+      level === "manage" ? "Seu cargo não pode alterar doações." : "Seu cargo não tem acesso às doações.",
       403,
     );
   }

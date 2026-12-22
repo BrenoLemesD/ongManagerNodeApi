@@ -5,8 +5,10 @@ import { sendMailSafe } from "../config/mail.js";
 import { eventTicketEmailTemplate } from "../templates/emails/eventTicket.template.js";
 import { AppError } from "../middlewares/error.middleware.js";
 import { getOngAccess, requireEvents } from "./access.service.js";
+import { dateRangeWhere } from "../interfaces/validators.js";
 import {
   CreateEventInput,
+  ListEventsQuery,
   UpdateEventInput,
   RegisterGuestInput,
   UpdateGuestStatusInput,
@@ -66,11 +68,11 @@ export class EventService {
     };
   }
 
-  async getEvents(userId: string, ongId: string) {
+  async getEvents(userId: string, ongId: string, query: ListEventsQuery) {
     requireEvents(await getOngAccess(userId, ongId), "view");
 
     const events = await prisma.event.findMany({
-      where: { ongId },
+      where: { ongId, date: dateRangeWhere(query) },
       include: {
         createdBy: {
           select: { id: true, name: true, email: true },
@@ -104,7 +106,8 @@ export class EventService {
   }
 
   async getEventById(userId: string, ongId: string, eventId: string) {
-    requireEvents(await getOngAccess(userId, ongId), "view");
+    const access = await getOngAccess(userId, ongId);
+    requireEvents(access, "view");
 
     const event = await prisma.event.findFirst({
       where: { id: eventId, ongId },
@@ -128,8 +131,20 @@ export class EventService {
     const remainingTickets = Math.max(0, event.maxTickets - totalGuests);
     const isSoldOut = totalGuests >= event.maxTickets;
 
+    // Arrecadação do evento: só para quem vê doações (null = sem permissão, a tela esconde)
+    let donations: { total: number; count: number } | null = null;
+    if (access.permissions.donations !== "none") {
+      const sum = await prisma.donation.aggregate({
+        where: { ongId, eventId, status: "aprovada" },
+        _sum: { amount: true },
+        _count: { _all: true },
+      });
+      donations = { total: Number(sum._sum.amount ?? 0), count: sum._count._all };
+    }
+
     return {
       ...event,
+      donations,
       totalGuests,
       checkedInGuests,
       remainingTickets,

@@ -10,13 +10,16 @@ import {
   exportFinancialQuerySchema,
   createProjectSchema,
   updateProjectSchema,
+  bankAccountSchema,
 } from "../interfaces/financial.interface.js";
 import { FinancialCategoryService } from "../services/financialCategory.service.js";
 import { ProjectService } from "../services/project.service.js";
+import { BankAccountService } from "../services/bankAccount.service.js";
 
 const financialService = new FinancialService();
 const categoryService = new FinancialCategoryService();
 const projectService = new ProjectService();
+const bankAccountService = new BankAccountService();
 
 export class FinancialController {
   async createTransaction(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -119,6 +122,42 @@ export class FinancialController {
     try {
       const { ongId, projectId } = req.params;
       res.status(200).json(await projectService.remove(req.user!.id, ongId, projectId));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async listAccounts(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      res.status(200).json(await bankAccountService.list(req.user!.id, req.params.ongId));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async createAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = bankAccountSchema.parse(req.body);
+      res.status(201).json(await bankAccountService.create(req.user!.id, req.params.ongId, data));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async updateAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = bankAccountSchema.parse(req.body);
+      const { ongId, accountId } = req.params;
+      res.status(200).json(await bankAccountService.update(req.user!.id, ongId, accountId, data));
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async deleteAccount(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { ongId, accountId } = req.params;
+      res.status(200).json(await bankAccountService.remove(req.user!.id, ongId, accountId));
     } catch (error) {
       next(error);
     }

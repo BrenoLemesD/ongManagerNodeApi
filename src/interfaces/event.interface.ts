@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { text, dateField, optionalDateField } from "./validators.js";
+import { text, dateField, optionalDateField, dateRangeQuery } from "./validators.js";
 import { emailField, personName, phoneField } from "./auth.interface.js";
 
 const eventTitle = text(150).min(1, "Título é obrigatório");
@@ -58,7 +58,11 @@ export const listGuestsQuerySchema = z.object({
   status: z.enum(["todos", "confirmado", "presente", "cancelado"]).or(z.literal("")).optional(),
 });
 
+/** Período pela data do evento. */
+export const listEventsQuerySchema = z.object(dateRangeQuery);
+
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export type RegisterGuestInput = z.infer<typeof registerGuestSchema>;
 export type UpdateGuestStatusInput = z.infer<typeof updateGuestStatusSchema>;

@@ -40,6 +40,9 @@ model Ong {
   financialCategories   FinancialCategory[]
   projects              Project[]
   rolePermissions       OngRolePermission[]
+  donors                Donor[]
+  donations             Donation[]
+  bankAccounts          BankAccount[]
 }
 
 model OngInviteToken {
@@ -70,6 +73,8 @@ model UserOng {
   user                  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   ong                   Ong         @relation(fields: [ongId], references: [id], onDelete: Cascade)
   financialTransactions Financial[] @relation("CreatedBy")
+  donationsCreated      Donation[]  @relation("DonationCreatedBy")
+  donationsReviewed     Donation[]  @relation("DonationReviewedBy")
 
   @@unique([userId, ongId])
 }
@@ -119,6 +124,7 @@ model Financial {
   category    String // nome da categoria (cópia de FinancialCategory.name, usada em relatórios)
   categoryId  String?
   projectId   String? // vazio = lançamento geral da organização
+  accountId   String? // conta bancária ou caixa onde o dinheiro entrou/saiu; vazio = sem conta definida
   date        DateTime
   createdById String
   status      String   @default("confirmado") // "pendente" | "confirmado"
@@ -129,11 +135,35 @@ model Financial {
   createdBy   UserOng  @relation("CreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
   categoryRef FinancialCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   project     Project? @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  account     BankAccount? @relation(fields: [accountId], references: [id], onDelete: NoAction)
+  donation    Donation? // preenchido quando o lançamento nasceu de uma doação
 
   @@index([ongId, date])
   @@index([ongId, createdAt])
   @@index([categoryId])
   @@index([projectId])
+  @@index([accountId])
+}
+
+/// Contas bancárias e caixas da organização. O saldo é o inicial mais os lançamentos confirmados.
+model BankAccount {
+  id             String      @id @default(cuid())
+  ongId          String
+  name           String // apelido, ex.: "Itaú principal", "Caixa da sede"
+  type           String      @default("corrente") // "corrente" | "poupanca" | "caixa" | "aplicacao" | "outro"
+  bankName       String?
+  agency         String?
+  accountNumber  String?
+  pixKey         String?
+  initialBalance Decimal     @default(0) @db.Decimal(12, 2)
+  active         Boolean     @default(true) // false = arquivada: não recebe lançamentos novos
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  ong            Ong         @relation(fields: [ongId], references: [id], onDelete: Cascade)
+  transactions   Financial[]
+  donations      Donation[]
+
+  @@unique([ongId, name])
 }
 
 /// Projetos da organização, usados para separar os lançamentos do financeiro
@@ -175,10 +205,64 @@ model OngRolePermission {
   tasksManage Boolean  @default(false)
   finance     String   @default("view") // "none" | "view" | "manage"
   events      String   @default("view") // "none" | "view" | "manage"
+  donations   String   @default("none") // "none" | "view" | "manage"
   updatedAt   DateTime @updatedAt
   ong         Ong      @relation(fields: [ongId], references: [id], onDelete: Cascade)
 
   @@unique([ongId, role])
+}
+
+model Donor {
+  id           String     @id @default(cuid())
+  ongId        String
+  name         String
+  type         String     @default("pf") // "pf" | "pj"
+  document     String? // CPF ou CNPJ, só dígitos
+  email        String?
+  phone        String?
+  notes        String?
+  anonymizedAt DateTime? // LGPD: dados pessoais apagados a pedido do titular
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  ong          Ong        @relation(fields: [ongId], references: [id], onDelete: Cascade)
+  donations    Donation[]
+
+  @@unique([ongId, document])
+  @@index([ongId, name])
+}
+
+model Donation {
+  id           String     @id @default(cuid())
+  ongId        String
+  donorId      String? // vazio = doação anônima
+  eventId      String? // doação arrecadada em um evento
+  accountId    String? // conta que recebeu; vai para o lançamento na aprovação
+  amount       Decimal    @db.Decimal(10, 2)
+  date         DateTime
+  method       String // "pix" | "dinheiro" | "transferencia" | "cartao" | "boleto" | "outro"
+  origin       String     @default("manual") // "manual" | "pix_qrcode" | "gateway"
+  status       String     @default("pendente") // "pendente" | "aprovada" | "recusada"
+  notes        String?
+  createdById  String
+  reviewedById String?
+  reviewedAt   DateTime?
+  financialId  String?    @unique // lançamento de receita criado na aprovação
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  ong          Ong        @relation(fields: [ongId], references: [id], onDelete: Cascade)
+  // NoAction: impede apagar doador ou lançamento em uso, sem travar a exclusão em cascata da organização
+  donor        Donor?     @relation(fields: [donorId], references: [id], onDelete: NoAction)
+  financial    Financial? @relation(fields: [financialId], references: [id], onDelete: NoAction)
+  // Excluir o evento não apaga a doação: ela só perde o vínculo
+  event        Event?     @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  account      BankAccount? @relation(fields: [accountId], references: [id], onDelete: NoAction)
+  createdBy    UserOng    @relation("DonationCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  reviewedBy   UserOng?   @relation("DonationReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([ongId, date])
+  @@index([ongId, status])
+  @@index([donorId])
+  @@index([eventId])
 }
 
 model Event {
@@ -203,6 +287,7 @@ model Event {
   createdBy       User         @relation("EventsCreated", fields: [createdById], references: [id])
   guests          EventGuest[]
   tasks           KanbanTask[]
+  donations       Donation[]
 
   @@index([ongId, date])
   @@index([ongId, status])

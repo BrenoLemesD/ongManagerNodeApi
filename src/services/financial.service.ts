@@ -2,15 +2,27 @@ import PDFDocument from "pdfkit";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { GENERAL_PROJECT, CreateFinancialInput, UpdateFinancialInput, ListFinancialQuery, SummaryFinancialQuery } from "../interfaces/financial.interface.js";
+import { dateRangeWhere } from "../interfaces/validators.js";
 import { AppError } from "../middlewares/error.middleware.js";
 import { getOngAccess, requireFinance, requireMembership } from "./access.service.js";
 import { resolveCategory } from "./financialCategory.service.js";
 import { resolveProject } from "./project.service.js";
+import { resolveBankAccount } from "./bankAccount.service.js";
 
 /** Sem filtro: todos. "geral": só os sem projeto. Outro valor: o projeto com esse id. */
 function projectFilter(projectId?: string): Prisma.FinancialWhereInput {
   if (!projectId) return {};
   return { projectId: projectId === GENERAL_PROJECT ? null : projectId };
+}
+
+/** Filtros comuns à listagem, ao resumo e à exportação. */
+function baseFilter(ongId: string, query: { projectId?: string; accountId?: string; startDate?: string; endDate?: string }) {
+  return {
+    ongId,
+    ...projectFilter(query.projectId),
+    ...(query.accountId && { accountId: query.accountId }),
+    date: dateRangeWhere(query),
+  } satisfies Prisma.FinancialWhereInput;
 }
 
 /**
@@ -25,6 +37,19 @@ function csvCell(value: string): string {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+/** Lançamento que o Financeiro pode alterar: o que veio de uma doação só muda pela tela de Doações. */
+async function findEditableTransaction(ongId: string, id: string) {
+  const transaction = await prisma.financial.findFirst({
+    where: { id, ongId },
+    include: { donation: { select: { id: true } } },
+  });
+  if (!transaction) throw new AppError("Lançamento financeiro não encontrado.", 404);
+  if (transaction.donation) {
+    throw new AppError("Este lançamento veio de uma doação. Altere ou estorne na tela de Doações.", 409);
+  }
+  return transaction;
+}
+
 export class FinancialService {
   async createTransaction(userId: string, ongId: string, data: CreateFinancialInput) {
     const access = await getOngAccess(userId, ongId);
@@ -32,6 +57,7 @@ export class FinancialService {
     const membershipId = requireMembership(access);
     const category = await resolveCategory(ongId, data.categoryId, data.type);
     const project = data.projectId ? await resolveProject(ongId, data.projectId) : null;
+    const account = data.accountId ? await resolveBankAccount(ongId, data.accountId) : null;
 
     const transaction = await prisma.financial.create({
       data: {
@@ -42,6 +68,7 @@ export class FinancialService {
         category: category.name,
         categoryId: category.id,
         projectId: project?.id ?? null,
+        accountId: account?.id ?? null,
         date: new Date(data.date),
         status: data.status,
         notes: data.notes,
@@ -49,6 +76,8 @@ export class FinancialService {
       },
       include: {
         project: { select: { id: true, name: true } },
+        account: { select: { id: true, name: true } },
+        donation: { select: { id: true } },
         createdBy: {
           include: {
             user: { select: { id: true, name: true, email: true } },
@@ -63,7 +92,7 @@ export class FinancialService {
   async listTransactions(userId: string, ongId: string, query: ListFinancialQuery) {
     requireFinance(await getOngAccess(userId, ongId), "view");
 
-    const where: Prisma.FinancialWhereInput = { ongId, ...projectFilter(query.projectId) };
+    const where: Prisma.FinancialWhereInput = baseFilter(ongId, query);
 
     if (query.type) {
       where.type = query.type;
@@ -77,13 +106,6 @@ export class FinancialService {
       where.status = query.status;
     }
 
-    if (query.startDate || query.endDate) {
-      where.date = {
-        ...(query.startDate && { gte: new Date(query.startDate) }),
-        ...(query.endDate && { lte: new Date(query.endDate) }),
-      };
-    }
-
     const [total, data] = await Promise.all([
       prisma.financial.count({ where }),
       prisma.financial.findMany({
@@ -95,6 +117,8 @@ export class FinancialService {
         },
         include: {
           project: { select: { id: true, name: true } },
+        account: { select: { id: true, name: true } },
+        donation: { select: { id: true } },
           createdBy: {
             include: {
               user: { select: { id: true, name: true, email: true } },
@@ -117,14 +141,7 @@ export class FinancialService {
   async getSummary(userId: string, ongId: string, query: SummaryFinancialQuery) {
     requireFinance(await getOngAccess(userId, ongId), "view");
 
-    const where: Prisma.FinancialWhereInput = { ongId, ...projectFilter(query.projectId) };
-
-    if (query.startDate || query.endDate) {
-      where.date = {
-        ...(query.startDate && { gte: new Date(query.startDate) }),
-        ...(query.endDate && { lte: new Date(query.endDate) }),
-      };
-    }
+    const where: Prisma.FinancialWhereInput = baseFilter(ongId, query);
 
     const transactions = await prisma.financial.findMany({
       where,
@@ -167,13 +184,7 @@ export class FinancialService {
   async updateTransaction(userId: string, ongId: string, id: string, data: UpdateFinancialInput) {
     requireFinance(await getOngAccess(userId, ongId), "manage");
 
-    const existing = await prisma.financial.findFirst({
-      where: { id, ongId },
-    });
-
-    if (!existing) {
-      throw new AppError("Lançamento financeiro não encontrado.", 404);
-    }
+    const existing = await findEditableTransaction(ongId, id);
 
     // Mudou o tipo ou a categoria: a categoria precisa existir e ser do tipo final
     const finalType = data.type ?? existing.type;
@@ -190,6 +201,12 @@ export class FinancialService {
       projectId = data.projectId ? (await resolveProject(ongId, data.projectId)).id : null;
     }
 
+    // Mesma regra para a conta: lançamento de conta arquivada segue editável
+    let accountId = existing.accountId;
+    if (data.accountId !== undefined && data.accountId !== existing.accountId) {
+      accountId = data.accountId ? (await resolveBankAccount(ongId, data.accountId)).id : null;
+    }
+
     const updated = await prisma.financial.update({
       where: { id },
       data: {
@@ -199,12 +216,15 @@ export class FinancialService {
         category: category ? category.name : existing.category,
         categoryId: category ? category.id : existing.categoryId,
         projectId,
+        accountId,
         date: data.date !== undefined ? new Date(data.date) : existing.date,
         status: data.status !== undefined ? data.status : existing.status,
         notes: data.notes !== undefined ? data.notes : existing.notes,
       },
       include: {
         project: { select: { id: true, name: true } },
+        account: { select: { id: true, name: true } },
+        donation: { select: { id: true } },
         createdBy: {
           include: {
             user: { select: { id: true, name: true, email: true } },
@@ -219,13 +239,7 @@ export class FinancialService {
   async deleteTransaction(userId: string, ongId: string, id: string) {
     requireFinance(await getOngAccess(userId, ongId), "manage");
 
-    const existing = await prisma.financial.findFirst({
-      where: { id, ongId },
-    });
-
-    if (!existing) {
-      throw new AppError("Lançamento financeiro não encontrado.", 404);
-    }
+    const existing = await findEditableTransaction(ongId, id);
 
     await prisma.financial.delete({
       where: { id },
@@ -237,27 +251,20 @@ export class FinancialService {
   async exportTransactions(userId: string, ongId: string, query: ListFinancialQuery, format: "csv" | "pdf" = "csv") {
     requireFinance(await getOngAccess(userId, ongId), "view");
 
-    const where: Prisma.FinancialWhereInput = { ongId, ...projectFilter(query.projectId) };
+    const where: Prisma.FinancialWhereInput = baseFilter(ongId, query);
 
     if (query.type) where.type = query.type;
     if (query.categoryId) where.categoryId = query.categoryId;
     if (query.status) where.status = query.status;
 
-    if (query.startDate || query.endDate) {
-      where.date = {
-        ...(query.startDate && { gte: new Date(query.startDate) }),
-        ...(query.endDate && { lte: new Date(query.endDate) }),
-      };
-    }
-
     const transactions = await prisma.financial.findMany({
       where,
       orderBy: { date: "desc" },
-      include: { project: { select: { name: true } } },
+      include: { project: { select: { name: true } }, account: { select: { name: true } } },
     });
 
     if (format === "csv") {
-      const headers = ["ID", "Data", "Tipo", "Valor", "Descrição", "Categoria", "Status", "Projeto"];
+      const headers = ["ID", "Data", "Tipo", "Valor", "Descrição", "Categoria", "Status", "Projeto", "Conta"];
       const rows = transactions.map((t) => [
         t.id,
         t.date.toISOString().split("T")[0],
@@ -267,6 +274,7 @@ export class FinancialService {
         t.category,
         t.status,
         t.project?.name ?? "Geral",
+        t.account?.name ?? "",
       ]);
 
       const csvString = [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\n");
@@ -298,7 +306,7 @@ export class FinancialService {
         doc.moveDown();
 
         transactions.forEach((t, i) => {
-          doc.fontSize(10).text(`${i + 1}. [${t.date.toISOString().split("T")[0]}] ${t.type.toUpperCase()} - R$ ${Number(t.amount).toFixed(2)} | ${t.description} (${t.category}) - Projeto: ${t.project?.name ?? "Geral"} - Status: ${t.status}`);
+          doc.fontSize(10).text(`${i + 1}. [${t.date.toISOString().split("T")[0]}] ${t.type.toUpperCase()} - R$ ${Number(t.amount).toFixed(2)} | ${t.description} (${t.category}) - Projeto: ${t.project?.name ?? "Geral"}${t.account ? ` - Conta: ${t.account.name}` : ""} - Status: ${t.status}`);
         });
 
         doc.end();
